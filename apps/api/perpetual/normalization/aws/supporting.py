@@ -15,6 +15,7 @@ from typing import Any, Literal, cast
 
 from perpetual.ids import aws_id, global_id
 from perpetual.models.properties.supporting import (
+    ECRImageProperties,
     ECRRegistryProperties,
     ECRReplicationDestination,
     ECRReplicationRule,
@@ -97,6 +98,56 @@ def normalize_ecr_repository(
             )
         ],
         discovered_at=ts,
+    )
+
+
+def normalize_ecr_image(
+    raw: Mapping[str, Any],
+    *,
+    account_id: str,
+    region: str,
+    collected_at: datetime,
+    scan_id: str | None = None,
+) -> ResourceNode:
+    """Normalize one image from `ecr:DescribeImages`.
+
+    The identifier is `repository@digest` (e.g. `checkout-api@sha256:ab12...`),
+    the same form a task definition uses to pin an image. A DR task that pins
+    a digest can only start if that digest exists in the DR Region.
+    """
+    timestamp = ensure_aware_utc(collected_at)
+    repository_name = str(raw["repositoryName"])
+    digest = str(raw["imageDigest"])
+    identifier = f"{repository_name}@{digest}"
+    size = raw.get("imageSizeInBytes")
+    typed = ECRImageProperties(
+        repository_name=repository_name,
+        image_digest=digest,
+        image_tags=sorted(str(tag) for tag in raw.get("imageTags", [])),
+        pushed_at=parse_aws_datetime(raw.get("imagePushedAt")),
+        size_bytes=int(size) if size is not None else None,
+    )
+    return ResourceNode(
+        id=aws_id(account_id, region, "ecr", "image", identifier),
+        provider="aws",
+        service="ecr",
+        resource_type="image",
+        account_id=account_id,
+        region=region,
+        name=identifier,
+        arn=None,
+        tags={},
+        properties={},
+        typed_properties=typed,
+        source_refs=[
+            aws_source_ref(
+                operation="ecr:DescribeImages",
+                identifier=identifier,
+                collected_at=timestamp,
+                scan_id=scan_id,
+            )
+        ],
+        discovered_at=timestamp,
     )
 
 

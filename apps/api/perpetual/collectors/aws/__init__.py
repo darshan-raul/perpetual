@@ -4,11 +4,12 @@
 recorder it writes raw items and coverage into, and `runner` runs collectors
 across accounts and Regions. Service collectors: `network` (P2-02b), `elb`
 (P2-02c), `route53` and `arc` (P2-02d), `acm` (P2-02e),
-`ecs` (P2-03a).
+`ecs` (P2-03a), `ecr` (P2-03c).
 """
 
 from perpetual.collectors.aws.acm import CertificateCollector, all_key_types
 from perpetual.collectors.aws.arc import ARC_CONFIG_REGION, ArcCollector
+from perpetual.collectors.aws.ecr import EcrCollector
 from perpetual.collectors.aws.ecs import EcsCollector, drop_environment_values
 from perpetual.collectors.aws.elb import LoadBalancerCollector
 from perpetual.collectors.aws.network import NETWORK_OPERATIONS, NetworkCollector
@@ -49,6 +50,7 @@ __all__ = [
     "CollectionRecorder",
     "CollectionResult",
     "CollectorScope",
+    "EcrCollector",
     "EcsCollector",
     "LoadBalancerCollector",
     "NetworkCollector",

@@ -40,7 +40,8 @@ payloads grouped by global resources and per-Region resources:
       "rds_snapshots": [...],
       "s3_buckets": [...],
       "ecr_repositories": [...],
-      "ecr_registry": {...},
+      "ecr_registry": {...},          # or a one-item list (live scans)
+      "ecr_images": [...],
       "secrets": [...],
       "ssm_parameters": [...],
       "kms_keys": [...],
@@ -105,6 +106,7 @@ from perpetual.normalization.aws.routing import (
 )
 from perpetual.normalization.aws.s3 import normalize_s3_bucket
 from perpetual.normalization.aws.supporting import (
+    normalize_ecr_image,
     normalize_ecr_registry,
     normalize_ecr_repository,
     normalize_iam_policy,
@@ -568,10 +570,25 @@ def _normalize_supporting_services(
                 scan_id=scan_id,
             )
         )
-    if section.get("ecr_registry"):
+    # A hand-recorded fixture stores the registry as one object; a live scan
+    # stores it as a one-item list, like every other collected section.
+    registries = section.get("ecr_registry") or []
+    if isinstance(registries, Mapping):
+        registries = [registries]
+    for registry in registries:
         nodes.append(
             normalize_ecr_registry(
-                section["ecr_registry"],
+                registry,
+                account_id=account_id,
+                region=region,
+                collected_at=collected_at,
+                scan_id=scan_id,
+            )
+        )
+    for image in section.get("ecr_images", []):
+        nodes.append(
+            normalize_ecr_image(
+                image,
                 account_id=account_id,
                 region=region,
                 collected_at=collected_at,

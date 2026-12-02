@@ -6,7 +6,7 @@ A task is done when its code, tests, and [readability checklist](docs/code/reada
 
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a decision-log entry). A task with lettered subtasks (e.g. P0-04a) is done when all its subtasks are done.
 
-**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01, P2-02b..e (VPC/network, ELB, Route 53 + read-only ARC, ACM) and P2-03a (ECS) DONE; next is **P2-03c** (ECR).
+**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01, P2-02b..e (VPC/network, ELB, Route 53 + read-only ARC, ACM) P2-03a (ECS) and P2-03c (ECR) DONE; next is **P2-03e** (Secrets Manager + SSM metadata).
 
 ## Milestones
 
@@ -210,7 +210,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a 
 - [x] P2-02d Route 53 (zones, records, health checks, Accelerated Recovery) and read-only ARC discovery (routing controls, Region switch plans + evaluation, legacy readiness checks)
 - [x] P2-02e ACM (incl. `us-east-1`)
 - [x] P2-03a ECS
-- [ ] P2-03c ECR (replication, image metadata)
+- [x] P2-03c ECR (replication, image metadata)
 - [ ] P2-03e Secrets Manager and SSM parameters (metadata, primary + DR)
 - [ ] P2-03f KMS, IAM, IAM Identity Center Regions
 - [ ] P2-03g CloudWatch Logs
@@ -578,6 +578,15 @@ Newest first. Any change to IMPL_PLAN.md, or any deviation from spec.md, goes he
 ## Session log
 
 Newest first. Each entry: date, what was done, carry-over for the next session.
+
+### 2026-12-03 — P2-03c ECR collector
+
+- Added `perpetual.collectors.aws.ecr.EcrCollector`: `DescribeRegistry` (replication rules; stored as a one-item `ecr_registry` list), `DescribeRepositories`, per repository `ListTagsForResource` (`_tags`) and paginated `DescribeImages` (`ecr_images`).
+- Added `normalize_ecr_image` (ID `repository@digest`, the form task definitions pin) and importer support for live one-item registry lists alongside the recorded fixture's single object.
+- All images of every repository are described; narrowing to referenced images needs ECS results, so the trade-off is left to the consuming ECR rule pack (P4-02d) and noted in the collector docstring.
+- Added 3 tests in `apps/api/tests/collectors/test_ecr_collector.py` (moto repository + pushed image + replication rule; Stubber denied registry → no node, non-authoritative coverage; recorded-fixture registry object still imports).
+- Validation: `mise run check` passes (549 tests, 9/9 import contracts kept, strict mypy clean on 171 files, ruff clean).
+- **Carry-over:** Start **P2-03e** (Secrets Manager metadata + replication; SSM parameter names, versions, last-modified in primary and DR). Never call `GetSecretValue`, and never read SSM `SecureString` values (`GetParameter(s)` with decryption is forbidden; use `DescribeParameters`). Check the existing secret/parameter normalizers' inputs.
 
 ### 2026-12-03 — P2-03a ECS collector
 

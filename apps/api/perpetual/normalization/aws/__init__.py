@@ -45,6 +45,7 @@ from perpetual.normalization.aws.routing import (
 )
 from perpetual.normalization.aws.s3 import normalize_s3_bucket
 from perpetual.normalization.aws.supporting import (
+    normalize_ecr_image,
     normalize_ecr_registry,
     normalize_ecr_repository,
     normalize_iam_policy,
@@ -63,6 +64,7 @@ __all__ = [
     "import_aws_fixture_file",
     "normalize_acm_certificate",
     "normalize_aurora_cluster",
+    "normalize_ecr_image",
     "normalize_ecr_registry",
     "normalize_ecr_repository",
     "normalize_ecs_cluster",
