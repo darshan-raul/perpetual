@@ -172,6 +172,13 @@ def normalize_aurora_cluster(
         storage_encrypted=bool(raw.get("StorageEncrypted", False)),
         kms_key_id=raw.get("KmsKeyId"),
         deletion_protection=bool(raw.get("DeletionProtection", False)),
+        # A member of a global database whose role could not be read: the role
+        # is unknown, which the model accepts instead of rejecting (spec §30).
+        unknown_fields=(
+            ["global_cluster_role"]
+            if global_cluster_identifier is not None and global_cluster_role is None
+            else []
+        ),
     )
     raw_props: dict[str, Any] = {}
     if raw.get("Endpoint"):

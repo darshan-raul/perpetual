@@ -6,7 +6,7 @@ A task is done when its code, tests, and [readability checklist](docs/code/reada
 
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a decision-log entry). A task with lettered subtasks (e.g. P0-04a) is done when all its subtasks are done.
 
-**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01, P2-02b..e (VPC/network, ELB, Route 53 + read-only ARC, ACM) P2-03a (ECS), P2-03c (ECR) and P2-03e (Secrets Manager + SSM) DONE; P2-03f (KMS, IAM, Identity Center) and P2-03g (CloudWatch Logs) DONE; next is **P2-04a** (RDS/Aurora).
+**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01, P2-02b..e (VPC/network, ELB, Route 53 + read-only ARC, ACM) P2-03a (ECS), P2-03c (ECR) and P2-03e (Secrets Manager + SSM) DONE; P2-03f (KMS, IAM, Identity Center) P2-03g (CloudWatch Logs) and P2-04a (RDS/Aurora) DONE; next is **P2-04b** (S3 + AWS Backup).
 
 ## Milestones
 
@@ -214,7 +214,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a 
 - [x] P2-03e Secrets Manager and SSM parameters (metadata, primary + DR)
 - [x] P2-03f KMS, IAM, IAM Identity Center Regions
 - [x] P2-03g CloudWatch Logs
-- [ ] P2-04a RDS/Aurora (instances, clusters, replicas, snapshots)
+- [x] P2-04a RDS/Aurora (instances, clusters, replicas, snapshots)
 - [ ] P2-04b S3 and AWS Backup
 - [ ] P2-05 Resource Explorer, AWS Config
 - [ ] P2-06 Edge resolvers: SG, IAM, references, Config (ECS + RDS slice in M1; EC2/Lambda/messaging/WAF chains in M3 · P2c)
@@ -532,6 +532,7 @@ Newest first. Any change to IMPL_PLAN.md, or any deviation from spec.md, goes he
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-03 | The RDS collector routes resources the RDS API returns but Perpetual does not model yet (Neptune and DocumentDB instances/clusters, Multi-AZ DB clusters with non-Aurora engines) into raw `rds_unmodeled_instances` / `rds_unmodeled_clusters` sections, which the importer does not normalize. Their typed models arrive with P2c (M3) or with a user stack that needs them. | Before this, one Neptune or Multi-AZ cluster made `normalize_aurora_cluster` raise and aborted the whole import; dropping them silently would hide a dependency type (spec §76.1). Recording them raw keeps their presence visible without inventing models early. |
 | 2026-12-03 | P2-03a's ECS collector drops environment variable **values** at collection time and keeps only names (`drop_environment_values`), so no value ever reaches a collected document. Spec §67 allows collectors to read values in memory to extract matched facts (endpoints, ARNs, Region strings); that extraction, and the format of the persisted matched facts, is built with its consumer **P2-06** (configuration-reference edge resolvers), inside the collector boundary. | Strict just-in-time modeling (no matched-fact format before its consumer) while making the §67 "never persist the value" rule impossible to break in the meantime. |
 | 2026-12-03 | P2-02d reads ARC routing controls from the `us-west-2` configuration API but does not yet read their On/Off **state**, which needs the Recovery Cluster data plane through one of the cluster's five Regional endpoints. `RoutingControlProperties.state` stays None (unknown, as the model already allows). State reading moves to the first consumer that needs it (P4 Route 53 / ARC rules, or P5-01 mechanism resolution). | Reading state needs cluster-endpoint selection and failover logic of its own, and no rule consumes state yet; unknown state never counts as proof (spec §30). |
 | 2026-12-02 | P2-02b collects ENIs (`ec2:DescribeNetworkInterfaces`) raw into the `network_interfaces` section with coverage, but adds no typed ENI properties model or normalizer yet. The model and normalizer arrive with their first consumer, P2b-03 (mapping CloudTrail source IPs and principals to compute); Flow Log ENI resolution follows in M3 (P2b-04). | Strict just-in-time modeling rule: no consumer of a typed ENI exists before P2b-03, while collecting now keeps P2-02b's scope and lets P2b-03 work from recorded scans. |
@@ -578,6 +579,15 @@ Newest first. Any change to IMPL_PLAN.md, or any deviation from spec.md, goes he
 ## Session log
 
 Newest first. Each entry: date, what was done, carry-over for the next session.
+
+### 2026-12-03 — P2-04a RDS/Aurora collector
+
+- Added `perpetual.collectors.aws.rds.RdsCollector`: `DescribeDBInstances`, `DescribeDBClusters` (Aurora only into `aurora_clusters`), `DescribeGlobalClusters` (only when a cluster is a global member; `_global_cluster_role` from `IsWriter`, only from a complete listing), `DescribeDBSnapshots` and `DescribeDBClusterSnapshots` into `rds_snapshots`.
+- Found while checking the API: the RDS API also returns Neptune, DocumentDB and Multi-AZ DB clusters, and the Aurora normalizer raised on them, aborting the import. They now go to raw `rds_unmodeled_*` sections (decision log).
+- Importer: cross-Region automated backup Regions derived from each instance's `DBInstanceAutomatedBackupsReplications` ARNs (no extra call); global membership read from the cluster's own `GlobalClusterIdentifier`; cluster snapshots detected by `DBClusterSnapshotIdentifier` (the `_cluster_snapshot` fixture flag still works). `normalize_aurora_cluster` marks `global_cluster_role` unknown for a member whose role could not be read (spec §30).
+- Added 3 tests in `apps/api/tests/collectors/test_rds_collector.py` (moto Postgres instance + global Aurora cluster + both snapshot kinds + a Neptune cluster that no longer breaks the import; backup Regions from ARNs; unknown global role).
+- Validation: `mise run check` passes (562 tests, 9/9 import contracts kept, strict mypy clean, ruff clean).
+- **Carry-over:** Start **P2-04b** (S3 versioning/replication; AWS Backup plans, vaults, recovery points). S3 is listed globally but each bucket lives in one Region (`GetBucketLocation`), and per-bucket config calls return specific "not configured" errors (e.g. `ReplicationConfigurationNotFoundError`) that mean *none*, not failure: map them to complete coverage. Check the S3 and Backup normalizers' inputs.
 
 ### 2026-12-03 — P2-03g CloudWatch Logs collector
 

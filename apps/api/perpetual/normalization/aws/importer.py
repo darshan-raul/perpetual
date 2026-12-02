@@ -37,7 +37,9 @@ payloads grouped by global resources and per-Region resources:
       "ecs_task_definitions": [...],
       "rds_instances": [...],
       "aurora_clusters": [...],
-      "rds_snapshots": [...],
+      "rds_snapshots": [...],          # instance and cluster snapshots
+      "rds_unmodeled_instances": [...], # Neptune/DocumentDB: recorded, not modeled yet
+      "rds_unmodeled_clusters": [...],  # Multi-AZ DB clusters, Neptune, DocumentDB
       "s3_buckets": [...],
       "ecr_repositories": [...],
       "ecr_registry": {...},          # or a one-item list (live scans)
@@ -305,6 +307,23 @@ def _normalize_global_section(
     return nodes
 
 
+def _backup_replication_regions(instance: Mapping[str, Any]) -> list[str]:
+    """Regions receiving this instance's automated backups.
+
+    A hand-recorded fixture lists them as `_replicated_automated_backup_regions`.
+    A live `DescribeDBInstances` item lists each replication's ARN, whose fourth
+    field is the destination Region (`arn:aws:rds:ap-southeast-1:...:auto-backup:...`).
+    """
+    if "_replicated_automated_backup_regions" in instance:
+        return [str(region) for region in instance["_replicated_automated_backup_regions"]]
+    regions: list[str] = []
+    for replication in instance.get("DBInstanceAutomatedBackupsReplications", []):
+        arn_parts = str(replication.get("DBInstanceAutomatedBackupsArn", "")).split(":")
+        if len(arn_parts) > 3 and arn_parts[3]:
+            regions.append(arn_parts[3])
+    return sorted(set(regions))
+
+
 def _accelerated_recovery(zone: Mapping[str, Any]) -> bool | None:
     """A hand-recorded fixture states `_accelerated_recovery_enabled` directly; a
     live scan records the raw `_accelerated_recovery_status` from `GetHostedZone`."""
@@ -503,9 +522,7 @@ def _normalize_compute_and_data(
                 account_id=account_id,
                 region=region,
                 collected_at=collected_at,
-                replicated_automated_backup_regions=db.get(
-                    "_replicated_automated_backup_regions", ()
-                ),
+                replicated_automated_backup_regions=_backup_replication_regions(db),
                 scan_id=scan_id,
             )
         )
@@ -516,7 +533,12 @@ def _normalize_compute_and_data(
                 account_id=account_id,
                 region=region,
                 collected_at=collected_at,
-                global_cluster_identifier=aurora.get("_global_cluster_identifier"),
+                # A live cluster names its global cluster itself; a hand-recorded
+                # fixture may use `_global_cluster_identifier`.
+                global_cluster_identifier=(
+                    aurora.get("_global_cluster_identifier")
+                    or aurora.get("GlobalClusterIdentifier")
+                ),
                 global_cluster_role=aurora.get("_global_cluster_role"),
                 scan_id=scan_id,
             )
@@ -528,7 +550,11 @@ def _normalize_compute_and_data(
                 account_id=account_id,
                 region=region,
                 collected_at=collected_at,
-                cluster_snapshot=bool(snap.get("_cluster_snapshot", False)),
+                # Only cluster snapshots carry `DBClusterSnapshotIdentifier`; a
+                # hand-recorded fixture may also flag them with `_cluster_snapshot`.
+                cluster_snapshot=bool(
+                    snap.get("_cluster_snapshot") or "DBClusterSnapshotIdentifier" in snap
+                ),
                 scan_id=scan_id,
             )
         )
