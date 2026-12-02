@@ -14,6 +14,7 @@ from datetime import datetime
 from typing import Any, Literal, cast
 
 from perpetual.ids import aws_id, global_id
+from perpetual.models.properties.recovery_control import IdentityCenterInstanceProperties
 from perpetual.models.properties.supporting import (
     ECRImageProperties,
     ECRRegistryProperties,
@@ -508,6 +509,65 @@ def normalize_iam_policy(
             )
         ],
         discovered_at=ts,
+    )
+
+
+def normalize_identity_center_instance(
+    raw: Mapping[str, Any],
+    *,
+    account_id: str,
+    region: str,
+    collected_at: datetime,
+    scan_id: str | None = None,
+) -> ResourceNode:
+    """Normalize one instance from `sso-admin:ListInstances` (OPS-ACCESS-001).
+
+    The same instance is listed in its home Region and in each replica Region,
+    so its ID is global (keyed by instance ARN) and identity resolution merges
+    the copies. Only `ACTIVE` replica Regions count: one still being added
+    cannot serve sign-ins yet. When `PrimaryRegion` is absent (an instance
+    without multi-Region support), the instance lives only where it was listed.
+    Without a `Regions` list, the replicas are unknown (spec §30).
+    """
+    timestamp = ensure_aware_utc(collected_at)
+    instance_arn = str(raw["InstanceArn"])
+    home_region = str(raw.get("PrimaryRegion") or region)
+    regions = raw.get("Regions")
+    replica_regions: list[str] = []
+    for entry in regions or []:
+        name = entry.get("RegionName")
+        if name and name != home_region and entry.get("Status") == "ACTIVE":
+            replica_regions.append(str(name))
+
+    typed = IdentityCenterInstanceProperties(
+        instance_arn=instance_arn,
+        home_region=home_region,
+        replica_regions=sorted(set(replica_regions)),
+        status=raw.get("Status"),
+        unknown_fields=["replica_regions"] if regions is None else [],
+    )
+    identifier = instance_arn.rsplit("/", 1)[-1]
+    return ResourceNode(
+        id=global_id(account_id, "sso", "instance", identifier),
+        provider="aws",
+        service="sso",
+        resource_type="instance",
+        account_id=account_id,
+        region="global",
+        name=str(raw.get("Name") or identifier),
+        arn=instance_arn,
+        tags={},
+        properties={},
+        typed_properties=typed,
+        source_refs=[
+            aws_source_ref(
+                operation="sso-admin:ListInstances",
+                identifier=identifier,
+                collected_at=timestamp,
+                scan_id=scan_id,
+            )
+        ],
+        discovered_at=timestamp,
     )
 
 

@@ -46,7 +46,8 @@ payloads grouped by global resources and per-Region resources:
       "ssm_parameters": [...],
       "kms_keys": [...],
       "log_groups": [...],
-      "acm_certificates": [...]
+      "acm_certificates": [...],
+      "sso_instances": [...]
     }
   }
 }
@@ -111,6 +112,7 @@ from perpetual.normalization.aws.supporting import (
     normalize_ecr_repository,
     normalize_iam_policy,
     normalize_iam_role,
+    normalize_identity_center_instance,
     normalize_kms_key,
     normalize_log_group,
     normalize_secretsmanager_secret,
@@ -625,6 +627,16 @@ def _normalize_supporting_services(
                 collected_at=collected_at,
                 aliases=key.get("_aliases", ()),
                 tags=key.get("_tags"),
+                scan_id=scan_id,
+            )
+        )
+    for instance in section.get("sso_instances", []):
+        nodes.append(
+            normalize_identity_center_instance(
+                instance,
+                account_id=account_id,
+                region=region,
+                collected_at=collected_at,
                 scan_id=scan_id,
             )
         )

@@ -6,7 +6,7 @@ A task is done when its code, tests, and [readability checklist](docs/code/reada
 
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a decision-log entry). A task with lettered subtasks (e.g. P0-04a) is done when all its subtasks are done.
 
-**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01, P2-02b..e (VPC/network, ELB, Route 53 + read-only ARC, ACM) P2-03a (ECS), P2-03c (ECR) and P2-03e (Secrets Manager + SSM) DONE; **P2-03f** in progress (KMS + IAM done; Identity Center next).
+**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01, P2-02b..e (VPC/network, ELB, Route 53 + read-only ARC, ACM) P2-03a (ECS), P2-03c (ECR) and P2-03e (Secrets Manager + SSM) DONE; P2-03f (KMS, IAM, Identity Center) DONE; next is **P2-03g** (CloudWatch Logs).
 
 ## Milestones
 
@@ -212,7 +212,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a 
 - [x] P2-03a ECS
 - [x] P2-03c ECR (replication, image metadata)
 - [x] P2-03e Secrets Manager and SSM parameters (metadata, primary + DR)
-- [~] P2-03f KMS, IAM, IAM Identity Center Regions
+- [x] P2-03f KMS, IAM, IAM Identity Center Regions
 - [ ] P2-03g CloudWatch Logs
 - [ ] P2-04a RDS/Aurora (instances, clusters, replicas, snapshots)
 - [ ] P2-04b S3 and AWS Backup
@@ -578,6 +578,14 @@ Newest first. Any change to IMPL_PLAN.md, or any deviation from spec.md, goes he
 ## Session log
 
 Newest first. Each entry: date, what was done, carry-over for the next session.
+
+### 2026-12-03 — P2-03f part 2: IAM Identity Center (P2-03f complete)
+
+- Added `perpetual.collectors.aws.identity_center.IdentityCenterCollector` (REGIONAL over the scanned Regions): `sso-admin ListInstances`, which now includes `PrimaryRegion` and `Regions`. An instance is only listed where it lives, so not finding one is unknown, never "no Identity Center"; member accounts get `denied` coverage.
+- Added `normalize_identity_center_instance` (new `sso_instances` section): global ID keyed by instance ARN so primary and replica listings merge; only `ACTIVE` non-home Regions count as replicas; without `PrimaryRegion` the listing Region is the home; without a `Regions` list replicas are unknown (spec §30).
+- Added 3 Stubber tests in `apps/api/tests/collectors/test_identity_center_collector.py` (replicated instance listed in two Regions → one node; no `Regions` → unknown replicas; denied → denied coverage).
+- Validation: `mise run check` passes (557 tests, 9/9 import contracts kept, strict mypy clean, ruff clean).
+- **Carry-over:** Start **P2-03g** (CloudWatch Logs log groups, KMS, retention, subscription filters) into `log_groups`; check the log-group normalizer's `subscription_destination_arns` / `tags` inputs. Logs are out of RTO scope by default (spec §24.1) but still assessed.
 
 ### 2026-12-03 — P2-03f part 1: KMS and IAM collectors
 
