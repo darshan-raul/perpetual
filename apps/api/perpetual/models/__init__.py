@@ -16,6 +16,7 @@ from perpetual.models.coverage import (
     FreshnessPolicy,
     Presence,
     ScanCoverage,
+    ScanStatus,
 )
 from perpetual.models.drill import (
     DRDrill,
@@ -178,6 +179,7 @@ __all__ = [
     "ReviewState",
     "RtoScope",
     "ScanCoverage",
+    "ScanStatus",
     "ScopeSource",
     "SortedIds",
     "SourceReference",

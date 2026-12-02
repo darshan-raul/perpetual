@@ -880,6 +880,7 @@ version = "0.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
+    { name = "boto3" },
     { name = "jinja2" },
     { name = "networkx" },
     { name = "pydantic" },
@@ -891,7 +892,6 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "boto3" },
     { name = "import-linter" },
     { name = "moto" },
     { name = "mypy" },
@@ -904,6 +904,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "alembic", specifier = ">=1.14" },
+    { name = "boto3", specifier = ">=1.44.10" },
     { name = "jinja2", specifier = ">=3.1.6" },
     { name = "networkx", specifier = ">=3.7" },
     { name = "pydantic", specifier = ">=2.14.1" },
@@ -915,7 +916,6 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "boto3", specifier = ">=1.44.10" },
     { name = "import-linter", specifier = ">=2.15" },
     { name = "moto", specifier = ">=5.2.6" },
     { name = "mypy" },

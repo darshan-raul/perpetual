@@ -151,11 +151,20 @@ class CostUnits(ConfigModel):
         return self.hours_per_month / 24
 
 
+class AwsRetrySettings(ConfigModel):
+    """How botocore retries throttled or transient AWS errors during a scan (spec §97)."""
+
+    mode: Literal["standard", "adaptive"]
+    max_attempts: int = Field(ge=1, le=50)
+    """Total attempts including the first call."""
+
+
 class LimitsConfig(ConfigModel):
     version: Version
     alternative_selection_cap: int = Field(ge=1)
     """Member-set combinations compared per selection (spec §19.1)."""
     cost: CostUnits
+    aws_retries: AwsRetrySettings
 
 
 class Config(ConfigModel):

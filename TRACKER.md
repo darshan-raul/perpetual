@@ -6,7 +6,7 @@ A task is done when its code, tests, and [readability checklist](docs/code/reada
 
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a decision-log entry). A task with lettered subtasks (e.g. P0-04a) is done when all its subtasks are done.
 
-**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P1b-02/03** (identity resolution & recorded-AWS normalizers) DONE; next is **P2** (live AWS discovery for ECS + RDS slice).
+**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01 (collector protocol, sessions, runner) DONE; next is **P2-02b** (VPC/network collectors).
 
 ## Milestones
 
@@ -28,7 +28,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a 
 | P1 Simulation and recovery core | M0 | [x] | §87 reproduced on fixtures; remediated fixture RECOVERABLE |
 | P1c PoC compile loop | M0 | [x] | fixture fix → Terraform + script → re-simulated RECOVERABLE |
 | P1b-02/03 Normalization & identity | M1 | [x] | recorded-AWS normalizers + identity resolution feed P2 collectors |
-| P2 AWS discovery (ECS + RDS slice, CLI) | M1 | [ ] | `perpetual scan` on sandbox → normalized graph |
+| P2 AWS discovery (ECS + RDS slice, CLI) | M1 | [~] | `perpetual scan` on sandbox → normalized graph |
 | P2b Observed evidence (CloudTrail-only, CLI) | M1 | [ ] | every edge shows basis; contradictions listed |
 | P3 Stack discovery (CLI) | M1 | [ ] | "checkout" is one stack with services |
 | P4 DR rule packs (ECS + RDS slice, CLI) | M1 (P4-07 M4) | [ ] | evidence-backed findings in CLI |
@@ -204,7 +204,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a 
 
 ### P2 AWS discovery (ECS + RDS slice, CLI-only)
 
-- [ ] P2-01 Collector protocol, sessions (incl. global/`us-east-1` pass), partial scans
+- [x] P2-01 Collector protocol, sessions (incl. global/`us-east-1` pass), partial scans
 - [ ] P2-02b VPC, subnets, route tables, NAT, IGW, endpoints, TGW attachments, ENIs, security groups
 - [ ] P2-02c ELB (ALB/NLB, listeners, target groups)
 - [ ] P2-02d Route 53 (zones, records, health checks, Accelerated Recovery) and read-only ARC discovery (routing controls, Region switch plans + evaluation, legacy readiness checks)
@@ -575,6 +575,26 @@ Newest first. Any change to IMPL_PLAN.md, or any deviation from spec.md, goes he
 ## Session log
 
 Newest first. Each entry: date, what was done, carry-over for the next session.
+
+### 2026-12-02 — P2-01 collector protocol, sessions and runner
+
+- Added `perpetual.collectors.aws`: `session` (`AccountTarget` primary/DR with profile, `role_arn` + optional `external_id`; `open_account_session` resolves the account via STS `GetCallerIdentity`; `GLOBAL_REGION = us-east-1`), `protocol` (`ResourceCollector` protocol with `REGIONAL`/`GLOBAL` scope and `extra_regions` for ACM in `us-east-1`; `CollectionRecorder.list_pages` paginates, keeps partial pages, and writes one `ScanCoverage` per operation; error codes map to `complete`/`denied`/`unsupported`/`partial`) and `runner` (`plan_work` runs the global pass once per account and dedupes Regions when primary and DR are the same account; `run_collection` isolates collector failures per spec §97 and derives `ScanStatus` `completed`/`partial`/`failed`; output documents use the `fixtures/aws/` shape so the P1b-03 normalizers read live scans unchanged).
+- Added `ScanStatus` to `perpetual.models.coverage` (spec §76).
+- Throttling retries come from config: new `limits.aws_retries` (`mode: adaptive`, `max_attempts: 10` counting the first call), `limits` version bumped to `"2"`. Found while testing: botocore's `max_attempts` key counts retries only, so the client is configured with `total_max_attempts`.
+- Moved `boto3` from the dev group to runtime dependencies (collectors need it at run time); `moto` stays dev-only.
+- Added 19 tests in `apps/api/tests/collectors/test_collector_runner.py` (moto for sessions/assume-role/end-to-end scan → `import_aws_fixture_dict`; `Stubber` for interrupted pagination, denied first page, repeated operations; status classification and work planning).
+- Readability review done. `docs/code/` deferred to the end of P2 per the M0/M1 phase-boundary rule.
+- Validation: `mise run check` passes (507 tests, 9/9 import contracts kept, strict mypy clean on 155 files, ruff clean).
+- **Carry-over:** Start **P2-02b** (VPC, subnets, route tables, NAT, IGW, endpoints, TGW attachments, ENIs, security groups) as the first real collector, writing into the existing `fixtures/aws/` section names (`vpcs`, `subnets`, `security_groups`, ...). Coverage persistence (`ScanCoverageRow`) and `Scan` rows are wired by `P2-07` (`perpetual scan`); full freshness/absence evaluation is `P2-13`.
+
+### 2026-11-24 — P1b-02 identity resolution & P1b-03 recorded-AWS normalizers (backfilled 2026-12-02)
+
+- Entry backfilled from commit `c44a08a`, which updated task states but not the session log.
+- Added `perpetual.normalization.identity` (cross-source identity resolution, spec §15.1; conflicts kept as separate evidence) and `perpetual.normalization.aws` normalizers for the first slice (`ecs`, `network`, `rds`, `s3`, `supporting`) plus `importer` (`import_aws_fixture_dict` / `import_aws_fixture_file`).
+- Added `perpetual import-aws-fixture` CLI (`perpetual.cli.aws_fixture`) and the recorded fixture `fixtures/aws/ecs-rds-sample.json`.
+- Added tests in `apps/api/tests/normalization/` (`test_aws_normalizers.py`, `test_identity_resolution.py`), including the spec §67 env-value redaction canary.
+- Validation (re-run 2026-12-02): `mise run check` passes (488 tests).
+- **Carry-over:** Start **P2-01** (collector protocol, sessions, global pass, pagination, retries, partial scans).
 
 ### 2026-11-24 — P1c PoC compile loop (Milestone M0 PoC COMPLETE!)
 

@@ -25,6 +25,18 @@ class CoverageStatus(StrEnum):
     NOT_REQUESTED = "not_requested"
 
 
+class ScanStatus(StrEnum):
+    """The overall state of one scan (spec §76)."""
+
+    PENDING = "pending"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    PARTIAL = "partial"
+    """At least one collector failed; its successful siblings are kept (spec §97)."""
+    FAILED = "failed"
+    """No collection produced any usable coverage."""
+
+
 class ScanCoverage(DomainModel):
     """What one collection run checked, for one account, scope, service and operation family."""
 

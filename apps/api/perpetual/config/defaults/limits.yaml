@@ -1,7 +1,14 @@
-# Search limits and cost unit conversions (spec §19.1, §59.1).
-version: "1"
+# Search limits, cost unit conversions and AWS API retry behaviour (spec §19.1, §59.1, §97).
+version: "2"
 # Alternative-group member sets compared when selecting recovery paths (§19.1).
 alternative_selection_cap: 32
 cost:
   hours_per_month: 730
   price_max_age: P30D
+# How botocore retries throttled or transient AWS API errors during a scan (§97).
+# "adaptive" adds client-side rate limiting on top of exponential backoff, which
+# suits a scan that issues many List/Describe calls against one account.
+# max_attempts counts the first call, so 10 means up to 9 retries.
+aws_retries:
+  mode: adaptive
+  max_attempts: 10

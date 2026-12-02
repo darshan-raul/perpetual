@@ -1,0 +1,48 @@
+"""Live AWS collectors (spec §11, IMPL_PLAN P2).
+
+`session` opens credentials per account, `protocol` defines a collector and the
+recorder it writes raw items and coverage into, and `runner` runs collectors
+across accounts and Regions. Service collectors arrive in P2-02 onwards.
+"""
+
+from perpetual.collectors.aws.protocol import (
+    GLOBAL_SCOPE,
+    CollectionRecorder,
+    CollectorScope,
+    ResourceCollector,
+    aws_error_code,
+    coverage_status_for,
+)
+from perpetual.collectors.aws.runner import (
+    CollectionResult,
+    plan_work,
+    run_collection,
+    scan_status,
+)
+from perpetual.collectors.aws.session import (
+    GLOBAL_REGION,
+    AccountRole,
+    AccountSession,
+    AccountTarget,
+    botocore_client_config,
+    open_account_session,
+)
+
+__all__ = [
+    "GLOBAL_REGION",
+    "GLOBAL_SCOPE",
+    "AccountRole",
+    "AccountSession",
+    "AccountTarget",
+    "CollectionRecorder",
+    "CollectionResult",
+    "CollectorScope",
+    "ResourceCollector",
+    "aws_error_code",
+    "botocore_client_config",
+    "coverage_status_for",
+    "open_account_session",
+    "plan_work",
+    "run_collection",
+    "scan_status",
+]
