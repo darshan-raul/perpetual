@@ -7,11 +7,13 @@ across accounts and Regions. Service collectors: `network` (P2-02b), `elb`
 `ecs` (P2-03a), `ecr` (P2-03c), `secrets` (P2-03e),
 `kms`, `iam` and
 `identity_center` (P2-03f), `logs` (P2-03g),
-`rds` (P2-04a), `s3` (P2-04b).
+`rds` (P2-04a), `s3` and `backup`
+(P2-04b).
 """
 
 from perpetual.collectors.aws.acm import CertificateCollector, all_key_types
 from perpetual.collectors.aws.arc import ARC_CONFIG_REGION, ArcCollector
+from perpetual.collectors.aws.backup import BackupCollector
 from perpetual.collectors.aws.ecr import EcrCollector
 from perpetual.collectors.aws.ecs import EcsCollector, drop_environment_values
 from perpetual.collectors.aws.elb import LoadBalancerCollector
@@ -62,6 +64,7 @@ __all__ = [
     "AccountSession",
     "AccountTarget",
     "ArcCollector",
+    "BackupCollector",
     "CertificateCollector",
     "CollectionRecorder",
     "CollectionResult",

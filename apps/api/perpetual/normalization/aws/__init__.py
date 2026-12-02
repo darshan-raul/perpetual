@@ -1,5 +1,9 @@
 """AWS API response normalizers and recorded-fixture importer (`P1b-03`)."""
 
+from perpetual.normalization.aws.backup import (
+    normalize_backup_recovery_point,
+    normalize_backup_vault,
+)
 from perpetual.normalization.aws.ecs import (
     normalize_ecs_cluster,
     normalize_ecs_service,
@@ -65,6 +69,8 @@ __all__ = [
     "import_aws_fixture_file",
     "normalize_acm_certificate",
     "normalize_aurora_cluster",
+    "normalize_backup_recovery_point",
+    "normalize_backup_vault",
     "normalize_ecr_image",
     "normalize_ecr_registry",
     "normalize_ecr_repository",

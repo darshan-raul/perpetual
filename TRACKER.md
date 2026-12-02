@@ -6,7 +6,7 @@ A task is done when its code, tests, and [readability checklist](docs/code/reada
 
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a decision-log entry). A task with lettered subtasks (e.g. P0-04a) is done when all its subtasks are done.
 
-**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01, P2-02b..e (VPC/network, ELB, Route 53 + read-only ARC, ACM) P2-03a (ECS), P2-03c (ECR) and P2-03e (Secrets Manager + SSM) DONE; P2-03f (KMS, IAM, Identity Center) P2-03g (CloudWatch Logs) and P2-04a (RDS/Aurora) DONE; **P2-04b** in progress (S3 done; AWS Backup next).
+**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01, P2-02b..e (VPC/network, ELB, Route 53 + read-only ARC, ACM) P2-03a (ECS), P2-03c (ECR) and P2-03e (Secrets Manager + SSM) DONE; P2-03f (KMS, IAM, Identity Center) P2-03g (CloudWatch Logs) and P2-04a (RDS/Aurora) and P2-04b (S3 + AWS Backup) DONE; next is **P2-05** (Resource Explorer, AWS Config).
 
 ## Milestones
 
@@ -215,7 +215,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a 
 - [x] P2-03f KMS, IAM, IAM Identity Center Regions
 - [x] P2-03g CloudWatch Logs
 - [x] P2-04a RDS/Aurora (instances, clusters, replicas, snapshots)
-- [~] P2-04b S3 and AWS Backup
+- [x] P2-04b S3 and AWS Backup
 - [ ] P2-05 Resource Explorer, AWS Config
 - [ ] P2-06 Edge resolvers: SG, IAM, references, Config (ECS + RDS slice in M1; EC2/Lambda/messaging/WAF chains in M3 · P2c)
 - [ ] P2-07 `perpetual scan` CLI (API + UI status in M2)
@@ -579,6 +579,14 @@ Newest first. Any change to IMPL_PLAN.md, or any deviation from spec.md, goes he
 ## Session log
 
 Newest first. Each entry: date, what was done, carry-over for the next session.
+
+### 2026-12-03 — P2-04b part 2: AWS Backup collector (P2-04b complete)
+
+- Added `perpetual.collectors.aws.backup.BackupCollector`: `ListBackupVaults`, per vault `ListRecoveryPointsByBackupVault` (coverage names the vault). Backup plans are not collected (no consumer before P8-01).
+- Added `perpetual.normalization.aws.backup` (`normalize_backup_vault`, `normalize_backup_recovery_point`; recovery-point identifier is the full ARN because its format differs by resource type; `SourceBackupVaultArn` marks copies) and new `backup_vaults` / `backup_recovery_points` sections.
+- Added 2 Stubber tests in `apps/api/tests/collectors/test_backup_collector.py` (cross-Region copy normalized with its source vault and creation time; denied listing keeps the vault with non-authoritative coverage). moto cannot create recovery points.
+- Validation: `mise run check` passes (566 tests, 9/9 import contracts kept, strict mypy clean, ruff clean).
+- **Carry-over:** Start **P2-05** (Resource Explorer inventory and AWS Config items/relationships, both supplementary). Resource Explorer needs an aggregator/default view and may be absent (unsupported, not failure); AWS Config may be off. Consider whether their output should feed identity resolution only (inventory) or also P2-06 (Config relationships as edges).
 
 ### 2026-12-03 — P2-04b part 1: S3 collector
 

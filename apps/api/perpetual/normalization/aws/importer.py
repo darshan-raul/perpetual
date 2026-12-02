@@ -41,6 +41,8 @@ payloads grouped by global resources and per-Region resources:
       "rds_unmodeled_instances": [...], # Neptune/DocumentDB: recorded, not modeled yet
       "rds_unmodeled_clusters": [...],  # Multi-AZ DB clusters, Neptune, DocumentDB
       "s3_buckets": [...],
+      "backup_vaults": [...],
+      "backup_recovery_points": [...],
       "ecr_repositories": [...],
       "ecr_registry": {...},          # or a one-item list (live scans)
       "ecr_images": [...],
@@ -71,6 +73,10 @@ from typing import Any
 
 from perpetual.models.resource import ResourceNode
 from perpetual.normalization.aws._common import parse_aws_datetime
+from perpetual.normalization.aws.backup import (
+    normalize_backup_recovery_point,
+    normalize_backup_vault,
+)
 from perpetual.normalization.aws.ecs import (
     normalize_ecs_cluster,
     normalize_ecs_service,
@@ -575,6 +581,26 @@ def _normalize_compute_and_data(
                 cluster_snapshot=bool(
                     snap.get("_cluster_snapshot") or "DBClusterSnapshotIdentifier" in snap
                 ),
+                scan_id=scan_id,
+            )
+        )
+    for vault in section.get("backup_vaults", []):
+        nodes.append(
+            normalize_backup_vault(
+                vault,
+                account_id=account_id,
+                region=region,
+                collected_at=collected_at,
+                scan_id=scan_id,
+            )
+        )
+    for point in section.get("backup_recovery_points", []):
+        nodes.append(
+            normalize_backup_recovery_point(
+                point,
+                account_id=account_id,
+                region=region,
+                collected_at=collected_at,
                 scan_id=scan_id,
             )
         )
