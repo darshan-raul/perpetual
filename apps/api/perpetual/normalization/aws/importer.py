@@ -17,6 +17,12 @@ payloads grouped by global resources and per-Region resources:
     "ap-south-1": {
       "vpcs": [...],
       "subnets": [...],
+      "route_tables": [...],
+      "internet_gateways": [...],
+      "nat_gateways": [...],
+      "vpc_endpoints": [...],
+      "transit_gateway_attachments": [...],
+      "network_interfaces": [...],   # collected raw; normalized from P2b-03
       "security_groups": [...],
       "load_balancers": [...],
       "listeners": [...],
@@ -76,6 +82,14 @@ from perpetual.normalization.aws.rds import (
     normalize_aurora_cluster,
     normalize_rds_instance,
     normalize_rds_snapshot,
+)
+from perpetual.normalization.aws.routing import (
+    normalize_internet_gateway,
+    normalize_nat_gateway,
+    normalize_route_table,
+    normalize_transit_gateway_attachment,
+    normalize_vpc_endpoint,
+    subnet_route_tables,
 )
 from perpetual.normalization.aws.s3 import normalize_s3_bucket
 from perpetual.normalization.aws.supporting import (
@@ -308,17 +322,42 @@ def _normalize_network_and_edge(
                 scan_id=scan_id,
             )
         )
+    # A live scan learns each subnet's route table from the route tables'
+    # associations; a hand-recorded fixture may state it as `_route_table_id`.
+    route_tables = list(section.get("route_tables", []))
+    table_by_subnet = subnet_route_tables(route_tables)
     for subnet in section.get("subnets", []):
+        route_table_id = subnet.get("_route_table_id") or table_by_subnet.get(
+            str(subnet.get("SubnetId"))
+        )
         nodes.append(
             normalize_subnet(
                 subnet,
                 account_id=account_id,
                 region=region,
                 collected_at=collected_at,
-                route_table_id=subnet.get("_route_table_id"),
+                route_table_id=route_table_id,
                 scan_id=scan_id,
             )
         )
+    routing_normalizers = (
+        ("route_tables", normalize_route_table),
+        ("internet_gateways", normalize_internet_gateway),
+        ("nat_gateways", normalize_nat_gateway),
+        ("vpc_endpoints", normalize_vpc_endpoint),
+        ("transit_gateway_attachments", normalize_transit_gateway_attachment),
+    )
+    for section_name, normalize in routing_normalizers:
+        for item in section.get(section_name, []):
+            nodes.append(
+                normalize(
+                    item,
+                    account_id=account_id,
+                    region=region,
+                    collected_at=collected_at,
+                    scan_id=scan_id,
+                )
+            )
     for sg in section.get("security_groups", []):
         nodes.append(
             normalize_security_group(

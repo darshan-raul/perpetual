@@ -6,7 +6,7 @@ A task is done when its code, tests, and [readability checklist](docs/code/reada
 
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a decision-log entry). A task with lettered subtasks (e.g. P0-04a) is done when all its subtasks are done.
 
-**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01 (collector protocol, sessions, runner) DONE; next is **P2-02b** (VPC/network collectors).
+**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01 (collector protocol, sessions, runner) and P2-02b (VPC/network collector) DONE; next is **P2-02c** (ELB collector).
 
 ## Milestones
 
@@ -205,7 +205,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a 
 ### P2 AWS discovery (ECS + RDS slice, CLI-only)
 
 - [x] P2-01 Collector protocol, sessions (incl. global/`us-east-1` pass), partial scans
-- [ ] P2-02b VPC, subnets, route tables, NAT, IGW, endpoints, TGW attachments, ENIs, security groups
+- [x] P2-02b VPC, subnets, route tables, NAT, IGW, endpoints, TGW attachments, ENIs, security groups
 - [ ] P2-02c ELB (ALB/NLB, listeners, target groups)
 - [ ] P2-02d Route 53 (zones, records, health checks, Accelerated Recovery) and read-only ARC discovery (routing controls, Region switch plans + evaluation, legacy readiness checks)
 - [ ] P2-02e ACM (incl. `us-east-1`)
@@ -532,6 +532,7 @@ Newest first. Any change to IMPL_PLAN.md, or any deviation from spec.md, goes he
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-02 | P2-02b collects ENIs (`ec2:DescribeNetworkInterfaces`) raw into the `network_interfaces` section with coverage, but adds no typed ENI properties model or normalizer yet. The model and normalizer arrive with their first consumer, P2b-03 (mapping CloudTrail source IPs and principals to compute); Flow Log ENI resolution follows in M3 (P2b-04). | Strict just-in-time modeling rule: no consumer of a typed ENI exists before P2b-03, while collecting now keeps P2-02b's scope and lets P2b-03 work from recorded scans. |
 | 2026-11-24 | Replace `Floci` with `aws/aws-emulator` (`aws-emulator`) in the §90.1 test pyramid (`P2-09`, `P1c-04`/`P11-06`, `P2b`, `P10`/`P1b-01`, `P2c-02`); closes **Q3**. Keep `botocore.stub.Stubber` / `moto` for pure in-process unit error-injection tests and `tests/contract/` for real-AWS behaviors emulators cannot prove (cross-Region replication lag, CloudWatch Metrics, Service Quotas, CloudTrail/Flow Log delivery, cross-account STS). | `aws/aws-emulator` gives broader, actively maintained stateful AWS emulation for Terraform + collector + recovery-script integration tests, while `Stubber`/`moto` stay fast in-process for error injection and `tests/contract/` covers real-AWS semantics. |
 | 2026-11-24 | Cut **v0.1 (`M2 MVP`)** to **ECS + RDS end-to-end** (`ECS + RDS + S3 + ECR + Secrets/SSM + KMS + IAM + ALB + Route 53 + VPC`) and reorganize post-v0.1 milestones (`M3 Expansion v0.2 -> M4 Agents v0.3 -> M5 Proven v0.4 -> M6 Production v1.0`). In v0.1 (`M2`): `P2b` is CloudTrail-only; UI (`P1b-07..09, 11..14`) is a read-only React Flow viewer plus review/confirm/reject panel (structural graph edits remain in YAML overrides `P0-10`); Optimizer (`P9`) uses `StaticCostProvider` plus 3–4 discrete stack presets (`Backup/Restore`, `Pilot Light`, `Warm Standby`) evaluated through the simulator; IaC delivery (`P10`) covers ECS + RDS companion Terraform + suggested edits + supplied-plan verification; recovery artifacts (`P11`) cover runbooks (`P11-02/03`) and prerequisite/Python recovery scripts (`P11-05/06`). Defer `P2c` (EC2/ASG, Lambda, SQS/SNS, CloudFront, WAF, EBS/EFS, DynamoDB), `P7` (EKS), `P2b-04` (VPC Flow Logs + time-aware ENI resolution), `P2b-09` (ambiguous candidate-set review UI), `P1b-10` (interactive structural graph-editor UI), `P9` full combinatorial search + `AWSPricingProvider`, `P11-07` (ARC Region switch plan compiler), and `P0-15b` (schema-migration upgrade registry) to `M3 Expansion (v0.2)`. Preserve full post-v0.1 specifications in `docs/spec/` intact. | Shipping a complete, rock-solid deterministic loop for one realistic stack (ECS + RDS) avoids carrying multi-service surface area, EKS, Flow Logs, combinatorial pricing, and ARC compilation on the v0.1 critical path while keeping every existing task ID and full post-v0.1 spec contract intact. |
 | 2026-11-24 | Invert `P1b` and `P2` for a CLI-first real-AWS vertical slice: keep normalizers and identity resolution (`P1b-02`, `P1b-03`) ahead of `P2`, then build minimal CLI-only `P2` + `P2b` (CloudTrail-only) + `P3` + `P4` (ECS+RDS+cross-cutting) + `P5` + `P6` + `P8` (`perpetual scan -> simulate -> plan`) and run against a real sandbox AWS account in `M1 Alpha` before building Terraform saved-plan import (`P1b-01`), planned snapshots (`P1b-15`), FastAPI, and React UI (`P1b-04..09, 11..14`) in `M2 MVP (v0.1)`. | Running real AWS scans through the engine in CLI-only M1 stress-tests typed properties, identity resolution, and rule packs against actual AWS API shapes before investing in FastAPI routes, OpenAPI schema generation, and React UI screens. |
@@ -575,6 +576,15 @@ Newest first. Any change to IMPL_PLAN.md, or any deviation from spec.md, goes he
 ## Session log
 
 Newest first. Each entry: date, what was done, carry-over for the next session.
+
+### 2026-12-02 — P2-02b VPC networking collector
+
+- Added `perpetual.collectors.aws.network.NetworkCollector`: one paginated, separately covered `ec2:Describe*` call each for VPCs, subnets, route tables, internet gateways, NAT gateways, VPC endpoints, TGW attachments, security groups and ENIs (`NETWORK_OPERATIONS`).
+- Added `perpetual.normalization.aws.routing` normalizers for route tables (route targets classified from `GatewayId` prefixes and target fields), internet gateways, NAT gateways (unfamiliar states stay unknown), VPC endpoints (Resource/ServiceNetwork endpoints fall back to their ARN; unknown endpoint types are rejected), and TGW attachments (AWS types mapped to the model vocabulary, otherwise `other`), wired into the importer. Subnets now get `route_table_id` from route-table associations when the synthetic `_route_table_id` is absent.
+- Decision log: ENIs collected raw; typed ENI model deferred to P2b-03.
+- Added 17 tests in `apps/api/tests/collectors/test_network_collector.py` (moto end-to-end network scan → normalized nodes; Stubber denied TGW call leaves other sections complete; normalizer edge cases).
+- Validation: `mise run check` passes (523 tests, 9/9 import contracts kept, strict mypy clean on 158 files, ruff clean).
+- **Carry-over:** Start **P2-02c** (ALB/NLB, listeners, target groups) into the existing `load_balancers`, `listeners` and `target_groups` sections; check what extra detail calls the ELB normalizers expect (e.g. tags, target health) from `fixtures/aws/ecs-rds-sample.json`.
 
 ### 2026-12-02 — P2-01 collector protocol, sessions and runner
 
