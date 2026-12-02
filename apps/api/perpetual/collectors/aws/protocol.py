@@ -189,6 +189,7 @@ class CollectionRecorder:
         *,
         identities: Sequence[str],
         operation_family: str = "detail",
+        none_error_codes: frozenset[str] = frozenset(),
         **parameters: Any,
     ) -> dict[str, Any] | None:
         """Run one non-paginated AWS operation and record its coverage.
@@ -198,14 +199,24 @@ class CollectionRecorder:
         failed. None means "not known": the collector must then leave the
         detail out of the raw item, so the normalizer marks it unknown instead
         of reading it as empty (spec §30, §76.1).
+
+        `none_error_codes` are errors that mean "not configured" rather than
+        "failed", e.g. S3's `ReplicationConfigurationNotFoundError`. They return
+        an empty response with complete coverage: a successful answer of "none".
+        The `ResponseMetadata` boto3 adds to every response is dropped, since it
+        describes the HTTP request, not the resource.
         """
         started_at = self.now()
         response: dict[str, Any] | None = None
         error_code: str | None = None
         try:
             response = dict(getattr(client, operation)(**parameters))
+            response.pop("ResponseMetadata", None)
         except (ClientError, BotoCoreError) as error:
             error_code = aws_error_code(error)
+            if error_code in none_error_codes:
+                response = {}
+                error_code = None
 
         self.record_coverage(
             operation=operation,

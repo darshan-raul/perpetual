@@ -6,7 +6,7 @@ A task is done when its code, tests, and [readability checklist](docs/code/reada
 
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a decision-log entry). A task with lettered subtasks (e.g. P0-04a) is done when all its subtasks are done.
 
-**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01, P2-02b..e (VPC/network, ELB, Route 53 + read-only ARC, ACM) P2-03a (ECS), P2-03c (ECR) and P2-03e (Secrets Manager + SSM) DONE; P2-03f (KMS, IAM, Identity Center) P2-03g (CloudWatch Logs) and P2-04a (RDS/Aurora) DONE; next is **P2-04b** (S3 + AWS Backup).
+**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01, P2-02b..e (VPC/network, ELB, Route 53 + read-only ARC, ACM) P2-03a (ECS), P2-03c (ECR) and P2-03e (Secrets Manager + SSM) DONE; P2-03f (KMS, IAM, Identity Center) P2-03g (CloudWatch Logs) and P2-04a (RDS/Aurora) DONE; **P2-04b** in progress (S3 done; AWS Backup next).
 
 ## Milestones
 
@@ -215,7 +215,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a 
 - [x] P2-03f KMS, IAM, IAM Identity Center Regions
 - [x] P2-03g CloudWatch Logs
 - [x] P2-04a RDS/Aurora (instances, clusters, replicas, snapshots)
-- [ ] P2-04b S3 and AWS Backup
+- [~] P2-04b S3 and AWS Backup
 - [ ] P2-05 Resource Explorer, AWS Config
 - [ ] P2-06 Edge resolvers: SG, IAM, references, Config (ECS + RDS slice in M1; EC2/Lambda/messaging/WAF chains in M3 · P2c)
 - [ ] P2-07 `perpetual scan` CLI (API + UI status in M2)
@@ -579,6 +579,15 @@ Newest first. Any change to IMPL_PLAN.md, or any deviation from spec.md, goes he
 ## Session log
 
 Newest first. Each entry: date, what was done, carry-over for the next session.
+
+### 2026-12-03 — P2-04b part 1: S3 collector
+
+- Added `perpetual.collectors.aws.s3.S3Collector` (REGIONAL): `ListBuckets` filtered by `BucketRegion` (each Region scan lists its own buckets), then seven configuration reads per bucket (`BUCKET_DETAIL_CALLS`: versioning, replication, encryption, ownership, object lock, lifecycle, tagging).
+- `CollectionRecorder.call(none_error_codes=...)`: S3's "not configured" errors (`ReplicationConfigurationNotFoundError`, `NoSuchLifecycleConfiguration`, ...) are a successful "none" with complete coverage; `call` now also drops boto3's `ResponseMetadata` from every response.
+- Behaviour fix: a failed bucket configuration read used to read as "not configured" (e.g. a denied `GetBucketReplication` looked like "no replication"). `normalize_s3_bucket` takes `unknown_details`, and the importer derives them from missing `_` keys, marking the affected fields unknown (spec §30). The recorded `ecs-rds-sample` bucket now states its "none" answers explicitly (`_replication: {}`, ...) so its meaning is unchanged.
+- Added 2 tests in `apps/api/tests/collectors/test_s3_collector.py` (moto replicated bucket + unconfigured bucket + DR bucket excluded from the primary scan; Stubber denied replication → unknown, every "not found" → complete).
+- Validation: `mise run check` passes (564 tests, 9/9 import contracts kept, strict mypy clean, ruff clean).
+- **Carry-over:** finish **P2-04b** with AWS Backup (vaults, recovery points; `BackupVaultProperties`, `BackupRecoveryPointProperties`, no normalizers yet). Backup plans are not modeled; collect raw only if a consumer needs them.
 
 ### 2026-12-03 — P2-04a RDS/Aurora collector
 

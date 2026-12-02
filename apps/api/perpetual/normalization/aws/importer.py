@@ -307,6 +307,26 @@ def _normalize_global_section(
     return nodes
 
 
+# Raw bucket keys and the configuration read each one comes from.
+_S3_DETAIL_KEYS = {
+    "_versioning": "versioning",
+    "_replication": "replication",
+    "_encryption": "encryption",
+    "_ownership": "ownership",
+    "_object_lock": "object_lock",
+    "_lifecycle_rules": "lifecycle",
+}
+
+
+def _unknown_bucket_details(bucket: Mapping[str, Any]) -> list[str]:
+    """Configuration reads missing from a bucket item, i.e. not known to have succeeded.
+
+    The S3 collector stores every successful read, including "not configured"
+    answers as empty values, so a missing key means the read failed.
+    """
+    return [detail for key, detail in _S3_DETAIL_KEYS.items() if key not in bucket]
+
+
 def _backup_replication_regions(instance: Mapping[str, Any]) -> list[str]:
     """Regions receiving this instance's automated backups.
 
@@ -572,6 +592,7 @@ def _normalize_compute_and_data(
                 object_lock_response=bucket.get("_object_lock"),
                 lifecycle_rules=bucket.get("_lifecycle_rules", ()),
                 tags=bucket.get("_tags"),
+                unknown_details=_unknown_bucket_details(bucket),
                 scan_id=scan_id,
             )
         )

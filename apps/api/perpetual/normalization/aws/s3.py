@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime
 from typing import Any, Literal, cast
 
@@ -29,11 +29,23 @@ def normalize_s3_bucket(
     object_lock_response: Mapping[str, Any] | None = None,
     lifecycle_rules: Sequence[Mapping[str, Any]] = (),
     tags: Sequence[Mapping[str, Any]] | None = None,
+    unknown_details: Collection[str] = (),
     scan_id: str | None = None,
 ) -> ResourceNode:
-    """Normalize combined S3 bucket metadata responses into one `ResourceNode`."""
+    """Normalize combined S3 bucket metadata responses into one `ResourceNode`.
+
+    `unknown_details` names configuration reads that did not succeed
+    ("versioning", "replication", ...; see `S3_DETAIL_FIELDS`). Their fields
+    are marked unknown instead of being read as "not configured" (spec §30):
+    a failed `GetBucketReplication` must never look like "no replication".
+    """
     ts = ensure_aware_utc(collected_at)
-    versioning = _parse_versioning(versioning_response)
+    unknown_fields = sorted(
+        {field for detail in unknown_details for field in S3_DETAIL_FIELDS[detail]}
+    )
+    versioning: _VersioningStatus | None = _parse_versioning(versioning_response)
+    if "versioning" in unknown_details:
+        versioning = None
     replication_role_arn, replication_rules = _parse_replication(replication_response)
     default_encryption, kms_key_arn, bucket_key_enabled = _parse_encryption(encryption_response)
     object_ownership = _parse_ownership(ownership_response)
@@ -50,6 +62,7 @@ def normalize_s3_bucket(
         object_ownership=object_ownership,
         object_lock_enabled=object_lock_enabled,
         lifecycle_rule_count=len(lifecycle_rules),
+        unknown_fields=unknown_fields,
     )
     return ResourceNode(
         id=aws_id(account_id, region, "s3", "bucket", bucket_name),
@@ -73,6 +86,17 @@ def normalize_s3_bucket(
         ],
         discovered_at=ts,
     )
+
+
+# Each bucket configuration read and the model fields it decides.
+S3_DETAIL_FIELDS: dict[str, tuple[str, ...]] = {
+    "versioning": ("versioning",),
+    "replication": ("replication_role_arn", "replication_rules"),
+    "encryption": ("default_encryption", "kms_key_arn", "bucket_key_enabled"),
+    "ownership": ("object_ownership",),
+    "object_lock": ("object_lock_enabled",),
+    "lifecycle": ("lifecycle_rule_count",),
+}
 
 
 def _parse_versioning(response: Mapping[str, Any] | None) -> _VersioningStatus:

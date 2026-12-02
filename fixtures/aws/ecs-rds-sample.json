@@ -282,6 +282,10 @@
         {
           "Name": "checkout-receipts-123456789012",
           "_versioning": { "Status": "Enabled" },
+          "_replication": {},
+          "_ownership": {},
+          "_object_lock": {},
+          "_lifecycle_rules": [],
           "_encryption": {
             "ServerSideEncryptionConfiguration": {
               "Rules": [

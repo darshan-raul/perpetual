@@ -7,7 +7,7 @@ across accounts and Regions. Service collectors: `network` (P2-02b), `elb`
 `ecs` (P2-03a), `ecr` (P2-03c), `secrets` (P2-03e),
 `kms`, `iam` and
 `identity_center` (P2-03f), `logs` (P2-03g),
-`rds` (P2-04a).
+`rds` (P2-04a), `s3` (P2-04b).
 """
 
 from perpetual.collectors.aws.acm import CertificateCollector, all_key_types
@@ -36,6 +36,7 @@ from perpetual.collectors.aws.runner import (
     run_collection,
     scan_status,
 )
+from perpetual.collectors.aws.s3 import BUCKET_DETAIL_CALLS, S3Collector
 from perpetual.collectors.aws.secrets import (
     VALUE_READING_OPERATIONS,
     SecretsManagerCollector,
@@ -52,6 +53,7 @@ from perpetual.collectors.aws.session import (
 
 __all__ = [
     "ARC_CONFIG_REGION",
+    "BUCKET_DETAIL_CALLS",
     "GLOBAL_REGION",
     "GLOBAL_SCOPE",
     "NETWORK_OPERATIONS",
@@ -75,6 +77,7 @@ __all__ = [
     "RdsCollector",
     "ResourceCollector",
     "Route53Collector",
+    "S3Collector",
     "SecretsManagerCollector",
     "SsmParameterCollector",
     "all_key_types",

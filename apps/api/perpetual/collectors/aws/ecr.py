@@ -33,7 +33,6 @@ class EcrCollector:
         ecr = recorder.client("ecr")
         registry = recorder.call(ecr, "describe_registry", identities=[recorder.account.account_id])
         if registry is not None:
-            registry.pop("ResponseMetadata", None)
             recorder.add_items("ecr_registry", [registry])
 
         repositories = recorder.list_pages(
