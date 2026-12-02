@@ -556,6 +556,9 @@ def normalize_acm_certificate(
         certificate_type=cert_type,
         not_after=parse_aws_datetime(cert.get("NotAfter")),
         in_use_by=[str(a) for a in cert.get("InUseBy", [])],
+        # `InUseBy` comes only from DescribeCertificate. Without it, which load
+        # balancers use the certificate is unknown, not "none" (spec §30).
+        unknown_fields=[] if "InUseBy" in cert else ["in_use_by"],
     )
     return ResourceNode(
         id=aws_id(account_id, region, "acm", "certificate", cert_id),

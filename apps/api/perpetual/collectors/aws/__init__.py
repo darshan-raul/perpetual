@@ -3,9 +3,10 @@
 `session` opens credentials per account, `protocol` defines a collector and the
 recorder it writes raw items and coverage into, and `runner` runs collectors
 across accounts and Regions. Service collectors: `network` (P2-02b), `elb`
-(P2-02c), `route53` and `arc` (P2-02d).
+(P2-02c), `route53` and `arc` (P2-02d), `acm` (P2-02e).
 """
 
+from perpetual.collectors.aws.acm import CertificateCollector, all_key_types
 from perpetual.collectors.aws.arc import ARC_CONFIG_REGION, ArcCollector
 from perpetual.collectors.aws.elb import LoadBalancerCollector
 from perpetual.collectors.aws.network import NETWORK_OPERATIONS, NetworkCollector
@@ -42,6 +43,7 @@ __all__ = [
     "AccountSession",
     "AccountTarget",
     "ArcCollector",
+    "CertificateCollector",
     "CollectionRecorder",
     "CollectionResult",
     "CollectorScope",
@@ -49,6 +51,7 @@ __all__ = [
     "NetworkCollector",
     "ResourceCollector",
     "Route53Collector",
+    "all_key_types",
     "aws_error_code",
     "botocore_client_config",
     "coverage_status_for",

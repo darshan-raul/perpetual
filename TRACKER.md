@@ -6,7 +6,7 @@ A task is done when its code, tests, and [readability checklist](docs/code/reada
 
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a decision-log entry). A task with lettered subtasks (e.g. P0-04a) is done when all its subtasks are done.
 
-**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01, P2-02b (VPC/network), P2-02c (ELB) and P2-02d (Route 53 + read-only ARC) DONE; next is **P2-02e** (ACM, incl. `us-east-1`).
+**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01 and P2-02b..e (VPC/network, ELB, Route 53 + read-only ARC, ACM) DONE; next is **P2-03a** (ECS).
 
 ## Milestones
 
@@ -208,7 +208,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a 
 - [x] P2-02b VPC, subnets, route tables, NAT, IGW, endpoints, TGW attachments, ENIs, security groups
 - [x] P2-02c ELB (ALB/NLB, listeners, target groups)
 - [x] P2-02d Route 53 (zones, records, health checks, Accelerated Recovery) and read-only ARC discovery (routing controls, Region switch plans + evaluation, legacy readiness checks)
-- [ ] P2-02e ACM (incl. `us-east-1`)
+- [x] P2-02e ACM (incl. `us-east-1`)
 - [ ] P2-03a ECS
 - [ ] P2-03c ECR (replication, image metadata)
 - [ ] P2-03e Secrets Manager and SSM parameters (metadata, primary + DR)
@@ -577,6 +577,15 @@ Newest first. Any change to IMPL_PLAN.md, or any deviation from spec.md, goes he
 ## Session log
 
 Newest first. Each entry: date, what was done, carry-over for the next session.
+
+### 2026-12-03 — P2-02e ACM collector
+
+- Added `perpetual.collectors.aws.acm.CertificateCollector` (REGIONAL, `extra_regions = ("us-east-1",)` for CloudFront certificates): `ListCertificates` with every key type, then per certificate `DescribeCertificate` (stored as `Certificate`, which the normalizer already prefers) and `ListTagsForCertificate` (`_tags`).
+- Found while checking the API model: `ListCertificates` returns only RSA_1024/RSA_2048 certificates by default, so EC and larger RSA certificates would silently vanish. `all_key_types` reads every key type from botocore's model; a Stubber test asserts the request (moto ignores the default filter, so the moto test cannot prove it).
+- Behaviour fix: `normalize_acm_certificate` marks `in_use_by` unknown when `InUseBy` is absent (no `DescribeCertificate` detail) instead of "unused" (spec §30).
+- Added 4 tests in `apps/api/tests/collectors/test_acm_collector.py`.
+- Validation: `mise run check` passes (543 tests, 9/9 import contracts kept, strict mypy clean on 167 files, ruff clean).
+- **Carry-over:** Start **P2-03a** (ECS clusters, services, task definitions) into `ecs_clusters` / `ecs_services` / `ecs_task_definitions`; check the ECS normalizer's expected inputs, and that env-var *values* are never persisted (spec §67 canary already exists in the normalizer tests).
 
 ### 2026-12-03 — P2-02d part 2: read-only ARC collector (P2-02d complete)
 
