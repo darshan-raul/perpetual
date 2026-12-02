@@ -6,7 +6,7 @@ A task is done when its code, tests, and [readability checklist](docs/code/reada
 
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a decision-log entry). A task with lettered subtasks (e.g. P0-04a) is done when all its subtasks are done.
 
-**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01 and P2-02b..e (VPC/network, ELB, Route 53 + read-only ARC, ACM) DONE; next is **P2-03a** (ECS).
+**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01, P2-02b..e (VPC/network, ELB, Route 53 + read-only ARC, ACM) and P2-03a (ECS) DONE; next is **P2-03c** (ECR).
 
 ## Milestones
 
@@ -209,7 +209,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a 
 - [x] P2-02c ELB (ALB/NLB, listeners, target groups)
 - [x] P2-02d Route 53 (zones, records, health checks, Accelerated Recovery) and read-only ARC discovery (routing controls, Region switch plans + evaluation, legacy readiness checks)
 - [x] P2-02e ACM (incl. `us-east-1`)
-- [ ] P2-03a ECS
+- [x] P2-03a ECS
 - [ ] P2-03c ECR (replication, image metadata)
 - [ ] P2-03e Secrets Manager and SSM parameters (metadata, primary + DR)
 - [ ] P2-03f KMS, IAM, IAM Identity Center Regions
@@ -532,6 +532,7 @@ Newest first. Any change to IMPL_PLAN.md, or any deviation from spec.md, goes he
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-03 | P2-03a's ECS collector drops environment variable **values** at collection time and keeps only names (`drop_environment_values`), so no value ever reaches a collected document. Spec §67 allows collectors to read values in memory to extract matched facts (endpoints, ARNs, Region strings); that extraction, and the format of the persisted matched facts, is built with its consumer **P2-06** (configuration-reference edge resolvers), inside the collector boundary. | Strict just-in-time modeling (no matched-fact format before its consumer) while making the §67 "never persist the value" rule impossible to break in the meantime. |
 | 2026-12-03 | P2-02d reads ARC routing controls from the `us-west-2` configuration API but does not yet read their On/Off **state**, which needs the Recovery Cluster data plane through one of the cluster's five Regional endpoints. `RoutingControlProperties.state` stays None (unknown, as the model already allows). State reading moves to the first consumer that needs it (P4 Route 53 / ARC rules, or P5-01 mechanism resolution). | Reading state needs cluster-endpoint selection and failover logic of its own, and no rule consumes state yet; unknown state never counts as proof (spec §30). |
 | 2026-12-02 | P2-02b collects ENIs (`ec2:DescribeNetworkInterfaces`) raw into the `network_interfaces` section with coverage, but adds no typed ENI properties model or normalizer yet. The model and normalizer arrive with their first consumer, P2b-03 (mapping CloudTrail source IPs and principals to compute); Flow Log ENI resolution follows in M3 (P2b-04). | Strict just-in-time modeling rule: no consumer of a typed ENI exists before P2b-03, while collecting now keeps P2-02b's scope and lets P2b-03 work from recorded scans. |
 | 2026-11-24 | Replace `Floci` with `aws/aws-emulator` (`aws-emulator`) in the §90.1 test pyramid (`P2-09`, `P1c-04`/`P11-06`, `P2b`, `P10`/`P1b-01`, `P2c-02`); closes **Q3**. Keep `botocore.stub.Stubber` / `moto` for pure in-process unit error-injection tests and `tests/contract/` for real-AWS behaviors emulators cannot prove (cross-Region replication lag, CloudWatch Metrics, Service Quotas, CloudTrail/Flow Log delivery, cross-account STS). | `aws/aws-emulator` gives broader, actively maintained stateful AWS emulation for Terraform + collector + recovery-script integration tests, while `Stubber`/`moto` stay fast in-process for error injection and `tests/contract/` covers real-AWS semantics. |
@@ -577,6 +578,16 @@ Newest first. Any change to IMPL_PLAN.md, or any deviation from spec.md, goes he
 ## Session log
 
 Newest first. Each entry: date, what was done, carry-over for the next session.
+
+### 2026-12-03 — P2-03a ECS collector
+
+- Added `perpetual.collectors.aws.ecs.EcsCollector`: `ListClusters` → `DescribeClusters` (batches of 100, with tags); per cluster `ListServices` → `DescribeServices` (batches of 10, with tags); `DescribeTaskDefinition` only for revisions services use; Application Auto Scaling `DescribeScalableTargets` (namespace `ecs`) → `_auto_scaling` per service (None when checked and absent; key omitted when the lookup failed).
+- Spec §67: `drop_environment_values` keeps environment variable names only, before storage; `secrets` (`valueFrom` ARNs) are kept. Decision log: value matching moves to P2-06.
+- `CollectionRecorder.list_pages(section=None)` returns items without storing (ECS list calls return bare ARNs); `record_item_failures` records ECS-style `failures` lists inside a 200 response as partial detail coverage (§76.1).
+- Behaviour fix: `normalize_ecs_service` marks `auto_scaling` unknown when the lookup never succeeded (`auto_scaling_known`), instead of "not configured" (spec §30). The recorded `ecs-rds-sample` service, which has no `_auto_scaling` key, is now correctly unknown.
+- Added 3 tests in `apps/api/tests/collectors/test_ecs_collector.py` (moto cluster/service/task definition/scalable target with a §67 canary on the whole document; value-dropping unit test; Stubber `MISSING` describe failure → partial and denied scaling → unknown).
+- Validation: `mise run check` passes (546 tests, 9/9 import contracts kept, strict mypy clean on 169 files, ruff clean).
+- **Carry-over:** Start **P2-03c** (ECR repositories, registry replication configuration, image digest/manifest metadata) into `ecr_repositories` / `ecr_registry`; check what the ECR normalizers expect from `fixtures/aws/ecs-rds-sample.json`.
 
 ### 2026-12-03 — P2-02e ACM collector
 

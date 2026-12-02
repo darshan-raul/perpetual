@@ -137,11 +137,11 @@ class CollectionRecorder:
         operation: str,
         result_key: str,
         *,
-        section: str,
+        section: str | None,
         operation_family: str = "inventory",
         identities: Sequence[str] = (),
         **parameters: Any,
-    ) -> list[dict[str, Any]]:
+    ) -> list[Any]:
         """Run a paginated AWS operation, store every item, and record coverage.
 
         `operation` is the boto3 method name (`describe_vpcs`) and `result_key`
@@ -153,12 +153,15 @@ class CollectionRecorder:
         incomplete, so nothing can be confirmed absent from it (spec §76.1).
         Returns the items received, which the collector may use for detail calls.
 
+        `section=None` returns the items without storing them, for list calls
+        that return bare ARNs to describe in a second call (e.g. ECS).
+
         `identities` names the resources this call is scoped to (for example the
         load balancer whose listeners are listed); it goes into the coverage
         record's `checked_identities`.
         """
         started_at = self.now()
-        items: list[dict[str, Any]] = []
+        items: list[Any] = []
         error_code: str | None = None
         try:
             paginator = client.get_paginator(operation)
@@ -167,7 +170,8 @@ class CollectionRecorder:
         except (ClientError, BotoCoreError) as error:
             error_code = aws_error_code(error)
 
-        self.add_items(section, items)
+        if section is not None:
+            self.add_items(section, items)
         self.record_coverage(
             operation=operation,
             operation_family=operation_family,
@@ -212,6 +216,33 @@ class CollectionRecorder:
             identities=identities,
         )
         return response
+
+    def record_item_failures(
+        self,
+        operation: str,
+        failures: Sequence[dict[str, Any]],
+        *,
+        arn_key: str = "arn",
+        reason_key: str = "reason",
+    ) -> None:
+        """Record failures a batch describe call returned inside a successful response.
+
+        Some APIs (ECS `Describe*`) answer HTTP 200 with a `failures` list for
+        ARNs they could not describe. That is a successful list with a failed
+        detail, which spec §76.1 calls partial, so it gets its own record.
+        """
+        if not failures:
+            return
+        reasons = sorted({str(failure.get(reason_key) or "unknown") for failure in failures})
+        identities = [str(failure[arn_key]) for failure in failures if failure.get(arn_key)]
+        self.record_coverage(
+            operation=operation,
+            operation_family="detail",
+            started_at=self.now(),
+            error_code=f"ItemFailures:{','.join(reasons)}",
+            pagination_complete=None,
+            identities=identities,
+        )
 
     def record_coverage(
         self,

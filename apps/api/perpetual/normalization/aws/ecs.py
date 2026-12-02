@@ -83,8 +83,15 @@ def normalize_ecs_service(
     collected_at: datetime,
     scan_id: str | None = None,
     auto_scaling: Mapping[str, int] | None = None,
+    auto_scaling_known: bool = True,
 ) -> ResourceNode:
-    """Normalize one service object from `ecs:DescribeServices`."""
+    """Normalize one service object from `ecs:DescribeServices`.
+
+    `auto_scaling` holds min/max tasks from Application Auto Scaling, or None
+    when the service has no scaling target. `auto_scaling_known=False` means
+    the lookup did not happen or failed: auto scaling is then unknown, not
+    "not configured" (spec §30).
+    """
     ts = ensure_aware_utc(collected_at)
     service_name = str(raw["serviceName"])
     service_arn = raw.get("serviceArn")
@@ -166,6 +173,7 @@ def normalize_ecs_service(
         deployment_maximum_percent=deploy_cfg.get("maximumPercent"),
         deployment_circuit_breaker=circuit_enabled,
         auto_scaling=scaling_model,
+        unknown_fields=[] if auto_scaling_known else ["auto_scaling"],
     )
     return ResourceNode(
         id=aws_id(account_id, region, "ecs", "service", identifier),

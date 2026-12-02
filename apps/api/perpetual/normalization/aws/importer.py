@@ -480,6 +480,9 @@ def _normalize_compute_and_data(
                 region=region,
                 collected_at=collected_at,
                 auto_scaling=service.get("_auto_scaling"),
+                # A present `_auto_scaling: null` means "checked, none";
+                # a missing key means the lookup never succeeded.
+                auto_scaling_known="_auto_scaling" in service,
                 scan_id=scan_id,
             )
         )
