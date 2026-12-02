@@ -4,7 +4,7 @@
 recorder it writes raw items and coverage into, and `runner` runs collectors
 across accounts and Regions. Service collectors: `network` (P2-02b), `elb`
 (P2-02c), `route53` and `arc` (P2-02d), `acm` (P2-02e),
-`ecs` (P2-03a), `ecr` (P2-03c).
+`ecs` (P2-03a), `ecr` (P2-03c), `secrets` (P2-03e).
 """
 
 from perpetual.collectors.aws.acm import CertificateCollector, all_key_types
@@ -28,6 +28,11 @@ from perpetual.collectors.aws.runner import (
     run_collection,
     scan_status,
 )
+from perpetual.collectors.aws.secrets import (
+    VALUE_READING_OPERATIONS,
+    SecretsManagerCollector,
+    SsmParameterCollector,
+)
 from perpetual.collectors.aws.session import (
     GLOBAL_REGION,
     AccountRole,
@@ -42,6 +47,7 @@ __all__ = [
     "GLOBAL_REGION",
     "GLOBAL_SCOPE",
     "NETWORK_OPERATIONS",
+    "VALUE_READING_OPERATIONS",
     "AccountRole",
     "AccountSession",
     "AccountTarget",
@@ -56,6 +62,8 @@ __all__ = [
     "NetworkCollector",
     "ResourceCollector",
     "Route53Collector",
+    "SecretsManagerCollector",
+    "SsmParameterCollector",
     "all_key_types",
     "aws_error_code",
     "botocore_client_config",

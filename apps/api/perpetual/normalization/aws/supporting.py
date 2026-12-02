@@ -254,6 +254,9 @@ def normalize_secretsmanager_secret(
         replicas=replicas,
         primary_region=raw.get("PrimaryRegion"),
         last_changed_at=parse_aws_datetime(raw.get("LastChangedDate")),
+        # `ReplicationStatus` comes only from DescribeSecret. Without it, whether
+        # the secret is replicated to the DR Region is unknown (spec §30).
+        unknown_fields=[] if "ReplicationStatus" in raw else ["replicas"],
     )
     return ResourceNode(
         id=aws_id(account_id, region, "secretsmanager", "secret", name),
