@@ -6,7 +6,7 @@ A task is done when its code, tests, and [readability checklist](docs/code/reada
 
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a decision-log entry). A task with lettered subtasks (e.g. P0-04a) is done when all its subtasks are done.
 
-**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01, P2-02b (VPC/network) and P2-02c (ELB) DONE; next is **P2-02d** (Route 53 + read-only ARC).
+**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01, P2-02b (VPC/network) and P2-02c (ELB) DONE; **P2-02d** in progress (Route 53 done; read-only ARC next).
 
 ## Milestones
 
@@ -207,7 +207,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a 
 - [x] P2-01 Collector protocol, sessions (incl. global/`us-east-1` pass), partial scans
 - [x] P2-02b VPC, subnets, route tables, NAT, IGW, endpoints, TGW attachments, ENIs, security groups
 - [x] P2-02c ELB (ALB/NLB, listeners, target groups)
-- [ ] P2-02d Route 53 (zones, records, health checks, Accelerated Recovery) and read-only ARC discovery (routing controls, Region switch plans + evaluation, legacy readiness checks)
+- [~] P2-02d Route 53 (zones, records, health checks, Accelerated Recovery) and read-only ARC discovery (routing controls, Region switch plans + evaluation, legacy readiness checks)
 - [ ] P2-02e ACM (incl. `us-east-1`)
 - [ ] P2-03a ECS
 - [ ] P2-03c ECR (replication, image metadata)
@@ -576,6 +576,15 @@ Newest first. Any change to IMPL_PLAN.md, or any deviation from spec.md, goes he
 ## Session log
 
 Newest first. Each entry: date, what was done, carry-over for the next session.
+
+### 2026-12-03 — P2-02d part 1: Route 53 collector
+
+- Added `perpetual.collectors.aws.route53.Route53Collector` (GLOBAL, through `us-east-1`): `ListHostedZones`; per zone `GetHostedZone` (`_vpc_ids`, raw `_accelerated_recovery_status` from `Features.AcceleratedRecoveryStatus`) and `ListResourceRecordSets` (records tagged with `_hosted_zone_id`); `ListHealthChecks`; `ListTagsForResources` in batches of 10 (API limit) for zones and health checks.
+- Added `normalize_health_check` (new `route53_health_checks` section) and `accelerated_recovery_from_status` (only `ENABLED` → True; `DISABLED`/`ENABLE_FAILED` → False; transitional and `DISABLE_FAILED` → unknown). The importer accepts either the recorded fixture's `_accelerated_recovery_enabled` or the live raw status.
+- Behaviour fix: a private hosted zone whose `GetHostedZone` failed used to fail validation (`vpc_ids` empty) and abort the whole import; its `vpc_ids` are now marked unknown (spec §30).
+- Added 11 tests in `apps/api/tests/collectors/test_route53_collector.py` (moto public + private zones, failover record with HTTPS health check and tags; Stubber for Accelerated Recovery and denied zone detail; status mapping; global placement).
+- Validation: `mise run check` passes (537 tests, 9/9 import contracts kept, strict mypy clean on 162 files, ruff clean).
+- **Carry-over:** finish **P2-02d** with read-only ARC: `route53-recovery-control-config` (clusters, control panels, routing controls; routing-control *state* needs the cluster data plane and stays None unless read), `arc-region-switch` (plans, `GetPlan`, `GetPlanEvaluationStatus`), legacy `route53-recovery-readiness` readiness checks. Normalizers needed for `RoutingControlProperties`, `RegionSwitchPlanProperties`, `ReadinessCheckProperties`; confirm each service's control-plane Region before choosing the client Region.
 
 ### 2026-12-03 — P2-02c ELB collector
 

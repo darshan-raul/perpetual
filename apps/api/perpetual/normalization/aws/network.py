@@ -10,6 +10,7 @@ from perpetual.ids import aws_id, global_id
 from perpetual.models.properties.edge import (
     ACMCertificateProperties,
     AliasTarget,
+    HealthCheckProperties,
     HostedZoneProperties,
     RecordSetProperties,
 )
@@ -384,22 +385,29 @@ def normalize_hosted_zone(
     *,
     account_id: str,
     collected_at: datetime,
-    vpc_ids: Sequence[str] = (),
+    vpc_ids: Sequence[str] | None = None,
     accelerated_recovery_enabled: bool | None = None,
     tags: Sequence[Mapping[str, Any]] | None = None,
     scan_id: str | None = None,
 ) -> ResourceNode:
-    """Normalize one HostedZone object from `route53:ListHostedZones` / `GetHostedZone`."""
+    """Normalize one HostedZone object from `route53:ListHostedZones` / `GetHostedZone`.
+
+    `vpc_ids` comes from `GetHostedZone`. None means that call was not made or
+    failed: for a private zone the associated VPCs are then unknown, never
+    "none" (spec §30).
+    """
     ts = ensure_aware_utc(collected_at)
     zone_id = str(raw["Id"]).removeprefix("/hostedzone/")
     name = str(raw["Name"])
     private = bool(raw.get("Config", {}).get("PrivateZone", False))
 
+    vpcs_unknown = private and vpc_ids is None
     typed = HostedZoneProperties(
         zone_id=zone_id,
         name=name,
         private=private,
-        vpc_ids=list(vpc_ids),
+        vpc_ids=list(vpc_ids or []),
+        unknown_fields=["vpc_ids"] if vpcs_unknown else [],
         record_count=raw.get("ResourceRecordSetCount"),
         accelerated_recovery_enabled=None if private else accelerated_recovery_enabled,
     )
@@ -570,6 +578,108 @@ def normalize_acm_certificate(
             )
         ],
         discovered_at=ts,
+    )
+
+
+# Route 53 reports Accelerated Recovery as a status string (spec §8.1). Only
+# ENABLED protects the zone now, and DISABLED / ENABLE_FAILED clearly do not.
+# Transitional or failed-disable states are unknown: the zone may or may not be
+# protected at this moment.
+_ACCELERATED_RECOVERY_BY_STATUS: dict[str, bool] = {
+    "ENABLED": True,
+    "DISABLED": False,
+    "ENABLE_FAILED": False,
+}
+
+
+def accelerated_recovery_from_status(status: str | None) -> bool | None:
+    """Whether Accelerated Recovery protects a zone, from `Features.AcceleratedRecoveryStatus`.
+
+    Returns None (unknown) for a missing or transitional status.
+    """
+    if status is None:
+        return None
+    return _ACCELERATED_RECOVERY_BY_STATUS.get(status)
+
+
+_HealthCheckType = Literal[
+    "HTTP",
+    "HTTPS",
+    "HTTP_STR_MATCH",
+    "HTTPS_STR_MATCH",
+    "TCP",
+    "CALCULATED",
+    "CLOUDWATCH_METRIC",
+    "RECOVERY_CONTROL",
+]
+_HEALTH_CHECK_TYPES: dict[str, _HealthCheckType] = {
+    "HTTP": "HTTP",
+    "HTTPS": "HTTPS",
+    "HTTP_STR_MATCH": "HTTP_STR_MATCH",
+    "HTTPS_STR_MATCH": "HTTPS_STR_MATCH",
+    "TCP": "TCP",
+    "CALCULATED": "CALCULATED",
+    "CLOUDWATCH_METRIC": "CLOUDWATCH_METRIC",
+    "RECOVERY_CONTROL": "RECOVERY_CONTROL",
+}
+
+
+def normalize_health_check(
+    raw: Mapping[str, Any],
+    *,
+    account_id: str,
+    collected_at: datetime,
+    tags: Sequence[Mapping[str, Any]] | None = None,
+    scan_id: str | None = None,
+) -> ResourceNode:
+    """Normalize one health check from `route53:ListHealthChecks`.
+
+    Health checks are how DNS failover happens without editing records: a
+    failover record follows its health check (data plane), while changing
+    records during an outage is a control-plane action (spec §8.1, CTRL-PLANE-001).
+    """
+    timestamp = ensure_aware_utc(collected_at)
+    health_check_id = str(raw["Id"])
+    config = raw.get("HealthCheckConfig", {})
+    raw_type = str(config.get("Type", ""))
+    check_type = _HEALTH_CHECK_TYPES.get(raw_type)
+    if check_type is None:
+        raise ValueError(f"health check {health_check_id} has unknown type {raw_type!r}")
+
+    typed = HealthCheckProperties(
+        health_check_id=health_check_id,
+        check_type=check_type,
+        fqdn=config.get("FullyQualifiedDomainName"),
+        ip_address=config.get("IPAddress"),
+        port=config.get("Port"),
+        resource_path=config.get("ResourcePath"),
+        inverted=bool(config.get("Inverted", False)),
+        disabled=bool(config.get("Disabled", False)),
+        child_health_check_ids=sorted(str(child) for child in config.get("ChildHealthChecks", [])),
+        cloudwatch_alarm_name=config.get("AlarmIdentifier", {}).get("Name"),
+        routing_control_arn=config.get("RoutingControlArn"),
+    )
+    return ResourceNode(
+        id=global_id(account_id, "route53", "healthcheck", health_check_id),
+        provider="aws",
+        service="route53",
+        resource_type="healthcheck",
+        account_id=account_id,
+        region="global",
+        name=tags_from_list(tags).get("Name", health_check_id),
+        arn=f"arn:aws:route53:::healthcheck/{health_check_id}",
+        tags=tags_from_list(tags),
+        properties={},
+        typed_properties=typed,
+        source_refs=[
+            aws_source_ref(
+                operation="route53:ListHealthChecks",
+                identifier=health_check_id,
+                collected_at=timestamp,
+                scan_id=scan_id,
+            )
+        ],
+        discovered_at=timestamp,
     )
 
 

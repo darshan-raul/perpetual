@@ -2,7 +2,8 @@
 
 `session` opens credentials per account, `protocol` defines a collector and the
 recorder it writes raw items and coverage into, and `runner` runs collectors
-across accounts and Regions. Service collectors: `network` (P2-02b), `elb` (P2-02c).
+across accounts and Regions. Service collectors: `network` (P2-02b), `elb`
+(P2-02c), `route53` (P2-02d).
 """
 
 from perpetual.collectors.aws.elb import LoadBalancerCollector
@@ -15,6 +16,7 @@ from perpetual.collectors.aws.protocol import (
     aws_error_code,
     coverage_status_for,
 )
+from perpetual.collectors.aws.route53 import Route53Collector
 from perpetual.collectors.aws.runner import (
     CollectionResult,
     plan_work,
@@ -43,6 +45,7 @@ __all__ = [
     "LoadBalancerCollector",
     "NetworkCollector",
     "ResourceCollector",
+    "Route53Collector",
     "aws_error_code",
     "botocore_client_config",
     "coverage_status_for",

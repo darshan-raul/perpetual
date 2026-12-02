@@ -11,7 +11,8 @@ payloads grouped by global resources and per-Region resources:
     "iam_roles": [...],
     "iam_policies": [...],
     "route53_hosted_zones": [...],
-    "route53_record_sets": [...]
+    "route53_record_sets": [...],
+    "route53_health_checks": [...]
   },
   "regions": {
     "ap-south-1": {
@@ -68,7 +69,9 @@ from perpetual.normalization.aws.ecs import (
     normalize_ecs_task_definition,
 )
 from perpetual.normalization.aws.network import (
+    accelerated_recovery_from_status,
     normalize_acm_certificate,
+    normalize_health_check,
     normalize_hosted_zone,
     normalize_listener,
     normalize_load_balancer,
@@ -250,9 +253,19 @@ def _normalize_global_section(
                 zone,
                 account_id=account_id,
                 collected_at=collected_at,
-                vpc_ids=zone.get("_vpc_ids", ()),
-                accelerated_recovery_enabled=zone.get("_accelerated_recovery_enabled"),
+                vpc_ids=zone.get("_vpc_ids"),
+                accelerated_recovery_enabled=_accelerated_recovery(zone),
                 tags=zone.get("_tags"),
+                scan_id=scan_id,
+            )
+        )
+    for health_check in section.get("route53_health_checks", []):
+        nodes.append(
+            normalize_health_check(
+                health_check,
+                account_id=account_id,
+                collected_at=collected_at,
+                tags=health_check.get("_tags"),
                 scan_id=scan_id,
             )
         )
@@ -267,6 +280,15 @@ def _normalize_global_section(
             )
         )
     return nodes
+
+
+def _accelerated_recovery(zone: Mapping[str, Any]) -> bool | None:
+    """A hand-recorded fixture states `_accelerated_recovery_enabled` directly; a
+    live scan records the raw `_accelerated_recovery_status` from `GetHostedZone`."""
+    if "_accelerated_recovery_enabled" in zone:
+        stated = zone["_accelerated_recovery_enabled"]
+        return None if stated is None else bool(stated)
+    return accelerated_recovery_from_status(zone.get("_accelerated_recovery_status"))
 
 
 def _normalize_region_section(

@@ -13,7 +13,9 @@ from perpetual.normalization.aws.importer import (
     resolve_aws_fixture_path,
 )
 from perpetual.normalization.aws.network import (
+    accelerated_recovery_from_status,
     normalize_acm_certificate,
+    normalize_health_check,
     normalize_hosted_zone,
     normalize_listener,
     normalize_load_balancer,
@@ -51,6 +53,7 @@ from perpetual.normalization.aws.supporting import (
 __all__ = [
     "AwsFixtureError",
     "AwsFixtureImportResult",
+    "accelerated_recovery_from_status",
     "import_aws_fixture_dict",
     "import_aws_fixture_file",
     "normalize_acm_certificate",
@@ -60,6 +63,7 @@ __all__ = [
     "normalize_ecs_cluster",
     "normalize_ecs_service",
     "normalize_ecs_task_definition",
+    "normalize_health_check",
     "normalize_hosted_zone",
     "normalize_iam_policy",
     "normalize_iam_role",
