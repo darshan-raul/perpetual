@@ -6,7 +6,7 @@ A task is done when its code, tests, and [readability checklist](docs/code/reada
 
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a decision-log entry). A task with lettered subtasks (e.g. P0-04a) is done when all its subtasks are done.
 
-**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01, P2-02b..e (VPC/network, ELB, Route 53 + read-only ARC, ACM) P2-03a (ECS), P2-03c (ECR) and P2-03e (Secrets Manager + SSM) DONE; P2-03f (KMS, IAM, Identity Center) DONE; next is **P2-03g** (CloudWatch Logs).
+**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01, P2-02b..e (VPC/network, ELB, Route 53 + read-only ARC, ACM) P2-03a (ECS), P2-03c (ECR) and P2-03e (Secrets Manager + SSM) DONE; P2-03f (KMS, IAM, Identity Center) and P2-03g (CloudWatch Logs) DONE; next is **P2-04a** (RDS/Aurora).
 
 ## Milestones
 
@@ -213,7 +213,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a 
 - [x] P2-03c ECR (replication, image metadata)
 - [x] P2-03e Secrets Manager and SSM parameters (metadata, primary + DR)
 - [x] P2-03f KMS, IAM, IAM Identity Center Regions
-- [ ] P2-03g CloudWatch Logs
+- [x] P2-03g CloudWatch Logs
 - [ ] P2-04a RDS/Aurora (instances, clusters, replicas, snapshots)
 - [ ] P2-04b S3 and AWS Backup
 - [ ] P2-05 Resource Explorer, AWS Config
@@ -578,6 +578,14 @@ Newest first. Any change to IMPL_PLAN.md, or any deviation from spec.md, goes he
 ## Session log
 
 Newest first. Each entry: date, what was done, carry-over for the next session.
+
+### 2026-12-03 — P2-03g CloudWatch Logs collector
+
+- Added `perpetual.collectors.aws.logs.LogGroupCollector`: `DescribeLogGroups`, per group `DescribeSubscriptionFilters` (`_subscription_destination_arns`, only from a complete listing) and `ListTagsForResource` (`_tags`, via `logGroupArn`). Two calls per group is accepted for now and noted for review after real scans.
+- Behaviour fix: `normalize_log_group` marks `subscription_destination_arns` unknown when the filters were never fully listed (spec §30).
+- Added 2 tests in `apps/api/tests/collectors/test_logs_collector.py` (moto retention + tags + Kinesis subscription; Stubber denied filters → unknown).
+- Validation: `mise run check` passes (559 tests, 9/9 import contracts kept, strict mypy clean, ruff clean).
+- **Carry-over:** Start **P2-04a** (RDS/Aurora instances, clusters, replicas, snapshots) into `rds_instances` / `aurora_clusters` / `rds_snapshots`; check the RDS normalizers' inputs and whether global clusters (`DescribeGlobalClusters`) and cross-Region automated backups need sections.
 
 ### 2026-12-03 — P2-03f part 2: IAM Identity Center (P2-03f complete)
 

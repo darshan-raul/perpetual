@@ -577,7 +577,7 @@ def normalize_log_group(
     account_id: str,
     region: str,
     collected_at: datetime,
-    subscription_destination_arns: Sequence[str] = (),
+    subscription_destination_arns: Sequence[str] | None = None,
     tags: Mapping[str, str] | None = None,
     scan_id: str | None = None,
 ) -> ResourceNode:
@@ -590,7 +590,12 @@ def normalize_log_group(
         log_group_name=name,
         retention_days=raw.get("retentionInDays"),
         kms_key_id=raw.get("kmsKeyId"),
-        subscription_destination_arns=list(subscription_destination_arns),
+        subscription_destination_arns=list(subscription_destination_arns or []),
+        # None means the subscription filters were never fully listed: unknown,
+        # not "no subscriptions" (spec §30).
+        unknown_fields=(
+            ["subscription_destination_arns"] if subscription_destination_arns is None else []
+        ),
         stored_bytes=raw.get("storedBytes"),
     )
     return ResourceNode(

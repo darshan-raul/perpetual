@@ -6,7 +6,7 @@ across accounts and Regions. Service collectors: `network` (P2-02b), `elb`
 (P2-02c), `route53` and `arc` (P2-02d), `acm` (P2-02e),
 `ecs` (P2-03a), `ecr` (P2-03c), `secrets` (P2-03e),
 `kms`, `iam` and
-`identity_center` (P2-03f).
+`identity_center` (P2-03f), `logs` (P2-03g).
 """
 
 from perpetual.collectors.aws.acm import CertificateCollector, all_key_types
@@ -17,6 +17,7 @@ from perpetual.collectors.aws.elb import LoadBalancerCollector
 from perpetual.collectors.aws.iam import IamCollector, default_policy_document
 from perpetual.collectors.aws.identity_center import IdentityCenterCollector
 from perpetual.collectors.aws.kms import KmsCollector
+from perpetual.collectors.aws.logs import LogGroupCollector
 from perpetual.collectors.aws.network import NETWORK_OPERATIONS, NetworkCollector
 from perpetual.collectors.aws.protocol import (
     GLOBAL_SCOPE,
@@ -67,6 +68,7 @@ __all__ = [
     "IdentityCenterCollector",
     "KmsCollector",
     "LoadBalancerCollector",
+    "LogGroupCollector",
     "NetworkCollector",
     "ResourceCollector",
     "Route53Collector",

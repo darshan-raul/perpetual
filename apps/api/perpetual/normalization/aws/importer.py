@@ -647,7 +647,7 @@ def _normalize_supporting_services(
                 account_id=account_id,
                 region=region,
                 collected_at=collected_at,
-                subscription_destination_arns=lg.get("_subscription_destination_arns", ()),
+                subscription_destination_arns=lg.get("_subscription_destination_arns"),
                 tags=lg.get("_tags"),
                 scan_id=scan_id,
             )
