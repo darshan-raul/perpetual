@@ -12,7 +12,11 @@ payloads grouped by global resources and per-Region resources:
     "iam_policies": [...],
     "route53_hosted_zones": [...],
     "route53_record_sets": [...],
-    "route53_health_checks": [...]
+    "route53_health_checks": [...],
+    "arc_control_panels": [...],         # collected raw; routing controls copy their cluster
+    "arc_routing_controls": [...],
+    "arc_region_switch_plans": [...],
+    "arc_readiness_checks": [...]
   },
   "regions": {
     "ap-south-1": {
@@ -85,6 +89,11 @@ from perpetual.normalization.aws.rds import (
     normalize_aurora_cluster,
     normalize_rds_instance,
     normalize_rds_snapshot,
+)
+from perpetual.normalization.aws.recovery_control import (
+    normalize_readiness_check,
+    normalize_region_switch_plan,
+    normalize_routing_control,
 )
 from perpetual.normalization.aws.routing import (
     normalize_internet_gateway,
@@ -259,6 +268,16 @@ def _normalize_global_section(
                 scan_id=scan_id,
             )
         )
+    arc_normalizers = (
+        ("arc_routing_controls", normalize_routing_control),
+        ("arc_region_switch_plans", normalize_region_switch_plan),
+        ("arc_readiness_checks", normalize_readiness_check),
+    )
+    for section_name, normalize in arc_normalizers:
+        for item in section.get(section_name, []):
+            nodes.append(
+                normalize(item, account_id=account_id, collected_at=collected_at, scan_id=scan_id)
+            )
     for health_check in section.get("route53_health_checks", []):
         nodes.append(
             normalize_health_check(

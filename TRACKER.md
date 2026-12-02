@@ -6,7 +6,7 @@ A task is done when its code, tests, and [readability checklist](docs/code/reada
 
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a decision-log entry). A task with lettered subtasks (e.g. P0-04a) is done when all its subtasks are done.
 
-**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01, P2-02b (VPC/network) and P2-02c (ELB) DONE; **P2-02d** in progress (Route 53 done; read-only ARC next).
+**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01, P2-02b (VPC/network), P2-02c (ELB) and P2-02d (Route 53 + read-only ARC) DONE; next is **P2-02e** (ACM, incl. `us-east-1`).
 
 ## Milestones
 
@@ -207,7 +207,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a 
 - [x] P2-01 Collector protocol, sessions (incl. global/`us-east-1` pass), partial scans
 - [x] P2-02b VPC, subnets, route tables, NAT, IGW, endpoints, TGW attachments, ENIs, security groups
 - [x] P2-02c ELB (ALB/NLB, listeners, target groups)
-- [~] P2-02d Route 53 (zones, records, health checks, Accelerated Recovery) and read-only ARC discovery (routing controls, Region switch plans + evaluation, legacy readiness checks)
+- [x] P2-02d Route 53 (zones, records, health checks, Accelerated Recovery) and read-only ARC discovery (routing controls, Region switch plans + evaluation, legacy readiness checks)
 - [ ] P2-02e ACM (incl. `us-east-1`)
 - [ ] P2-03a ECS
 - [ ] P2-03c ECR (replication, image metadata)
@@ -532,6 +532,7 @@ Newest first. Any change to IMPL_PLAN.md, or any deviation from spec.md, goes he
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-03 | P2-02d reads ARC routing controls from the `us-west-2` configuration API but does not yet read their On/Off **state**, which needs the Recovery Cluster data plane through one of the cluster's five Regional endpoints. `RoutingControlProperties.state` stays None (unknown, as the model already allows). State reading moves to the first consumer that needs it (P4 Route 53 / ARC rules, or P5-01 mechanism resolution). | Reading state needs cluster-endpoint selection and failover logic of its own, and no rule consumes state yet; unknown state never counts as proof (spec §30). |
 | 2026-12-02 | P2-02b collects ENIs (`ec2:DescribeNetworkInterfaces`) raw into the `network_interfaces` section with coverage, but adds no typed ENI properties model or normalizer yet. The model and normalizer arrive with their first consumer, P2b-03 (mapping CloudTrail source IPs and principals to compute); Flow Log ENI resolution follows in M3 (P2b-04). | Strict just-in-time modeling rule: no consumer of a typed ENI exists before P2b-03, while collecting now keeps P2-02b's scope and lets P2b-03 work from recorded scans. |
 | 2026-11-24 | Replace `Floci` with `aws/aws-emulator` (`aws-emulator`) in the §90.1 test pyramid (`P2-09`, `P1c-04`/`P11-06`, `P2b`, `P10`/`P1b-01`, `P2c-02`); closes **Q3**. Keep `botocore.stub.Stubber` / `moto` for pure in-process unit error-injection tests and `tests/contract/` for real-AWS behaviors emulators cannot prove (cross-Region replication lag, CloudWatch Metrics, Service Quotas, CloudTrail/Flow Log delivery, cross-account STS). | `aws/aws-emulator` gives broader, actively maintained stateful AWS emulation for Terraform + collector + recovery-script integration tests, while `Stubber`/`moto` stay fast in-process for error injection and `tests/contract/` covers real-AWS semantics. |
 | 2026-11-24 | Cut **v0.1 (`M2 MVP`)** to **ECS + RDS end-to-end** (`ECS + RDS + S3 + ECR + Secrets/SSM + KMS + IAM + ALB + Route 53 + VPC`) and reorganize post-v0.1 milestones (`M3 Expansion v0.2 -> M4 Agents v0.3 -> M5 Proven v0.4 -> M6 Production v1.0`). In v0.1 (`M2`): `P2b` is CloudTrail-only; UI (`P1b-07..09, 11..14`) is a read-only React Flow viewer plus review/confirm/reject panel (structural graph edits remain in YAML overrides `P0-10`); Optimizer (`P9`) uses `StaticCostProvider` plus 3–4 discrete stack presets (`Backup/Restore`, `Pilot Light`, `Warm Standby`) evaluated through the simulator; IaC delivery (`P10`) covers ECS + RDS companion Terraform + suggested edits + supplied-plan verification; recovery artifacts (`P11`) cover runbooks (`P11-02/03`) and prerequisite/Python recovery scripts (`P11-05/06`). Defer `P2c` (EC2/ASG, Lambda, SQS/SNS, CloudFront, WAF, EBS/EFS, DynamoDB), `P7` (EKS), `P2b-04` (VPC Flow Logs + time-aware ENI resolution), `P2b-09` (ambiguous candidate-set review UI), `P1b-10` (interactive structural graph-editor UI), `P9` full combinatorial search + `AWSPricingProvider`, `P11-07` (ARC Region switch plan compiler), and `P0-15b` (schema-migration upgrade registry) to `M3 Expansion (v0.2)`. Preserve full post-v0.1 specifications in `docs/spec/` intact. | Shipping a complete, rock-solid deterministic loop for one realistic stack (ECS + RDS) avoids carrying multi-service surface area, EKS, Flow Logs, combinatorial pricing, and ARC compilation on the v0.1 critical path while keeping every existing task ID and full post-v0.1 spec contract intact. |
@@ -576,6 +577,15 @@ Newest first. Any change to IMPL_PLAN.md, or any deviation from spec.md, goes he
 ## Session log
 
 Newest first. Each entry: date, what was done, carry-over for the next session.
+
+### 2026-12-03 — P2-02d part 2: read-only ARC collector (P2-02d complete)
+
+- Added `perpetual.collectors.aws.arc.ArcCollector` (GLOBAL) with explicitly pinned client Regions, verified against AWS docs and botocore endpoint resolution: routing-control config and legacy readiness APIs in `us-west-2` only; `arc-region-switch` `ListPlans`/`GetPlan` go to the `us-east-1` control plane from any client Region; `GetPlanEvaluationStatus` is Regional and is called in the plan's primary Region (first Region for active/active). Sections: `arc_control_panels` (raw), `arc_routing_controls` (+ `_cluster_arn`), `arc_region_switch_plans` (+ `_plan`, `_evaluation_state`, `_last_evaluation_time`), `arc_readiness_checks` (+ `_readiness`).
+- `CollectionRecorder.client` takes an optional Region override for services pinned outside `us-east-1`.
+- Added `perpetual.normalization.aws.recovery_control`: routing controls (state unknown, see decision log), Region switch plans (workflows/steps with target ARNs collected generically from each block's configuration minus role fields; `behavior: skip` → `skipped_when_ungraceful`; nested parallel steps; `applicationHealth` alarms; report S3 path; evaluation status as evidence only), readiness checks. Without `GetPlan`, plan detail fields are marked unknown, never empty (spec §30).
+- Added 2 Stubber tests in `apps/api/tests/collectors/test_arc_collector.py` (per-(service, Region) stubbed clients asserting Region pinning; full normalization; denied `GetPlan` → unknown workflows). moto does not emulate ARC.
+- Validation: `mise run check` passes (539 tests, 9/9 import contracts kept, strict mypy clean on 165 files, ruff clean).
+- **Carry-over:** Start **P2-02e** (ACM certificates, incl. `us-east-1` via `extra_regions`) into the existing `acm_certificates` section; check which `DescribeCertificate` detail the ACM normalizer expects (`fixtures/aws/ecs-rds-sample.json`).
 
 ### 2026-12-03 — P2-02d part 1: Route 53 collector
 

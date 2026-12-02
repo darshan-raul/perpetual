@@ -30,6 +30,11 @@ from perpetual.normalization.aws.rds import (
     normalize_rds_instance,
     normalize_rds_snapshot,
 )
+from perpetual.normalization.aws.recovery_control import (
+    normalize_readiness_check,
+    normalize_region_switch_plan,
+    normalize_routing_control,
+)
 from perpetual.normalization.aws.routing import (
     normalize_internet_gateway,
     normalize_nat_gateway,
@@ -75,8 +80,11 @@ __all__ = [
     "normalize_nat_gateway",
     "normalize_rds_instance",
     "normalize_rds_snapshot",
+    "normalize_readiness_check",
     "normalize_record_set",
+    "normalize_region_switch_plan",
     "normalize_route_table",
+    "normalize_routing_control",
     "normalize_s3_bucket",
     "normalize_secretsmanager_secret",
     "normalize_security_group",

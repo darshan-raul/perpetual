@@ -3,9 +3,10 @@
 `session` opens credentials per account, `protocol` defines a collector and the
 recorder it writes raw items and coverage into, and `runner` runs collectors
 across accounts and Regions. Service collectors: `network` (P2-02b), `elb`
-(P2-02c), `route53` (P2-02d).
+(P2-02c), `route53` and `arc` (P2-02d).
 """
 
+from perpetual.collectors.aws.arc import ARC_CONFIG_REGION, ArcCollector
 from perpetual.collectors.aws.elb import LoadBalancerCollector
 from perpetual.collectors.aws.network import NETWORK_OPERATIONS, NetworkCollector
 from perpetual.collectors.aws.protocol import (
@@ -33,12 +34,14 @@ from perpetual.collectors.aws.session import (
 )
 
 __all__ = [
+    "ARC_CONFIG_REGION",
     "GLOBAL_REGION",
     "GLOBAL_SCOPE",
     "NETWORK_OPERATIONS",
     "AccountRole",
     "AccountSession",
     "AccountTarget",
+    "ArcCollector",
     "CollectionRecorder",
     "CollectionResult",
     "CollectorScope",

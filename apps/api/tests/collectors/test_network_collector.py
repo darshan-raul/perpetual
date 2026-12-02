@@ -179,7 +179,7 @@ def test_denied_operation_does_not_hide_the_rest_of_the_network() -> None:
         now=lambda: _AT,
     )
     # The collector asks the recorder for its client; hand it the stubbed one.
-    recorder.client = lambda service: ec2  # type: ignore[method-assign]
+    recorder.client = lambda service, region=None: ec2  # type: ignore[method-assign]
 
     with Stubber(ec2) as stubber:
         for operation, result_key, _ in NETWORK_OPERATIONS:

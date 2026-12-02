@@ -167,7 +167,7 @@ def _stubbed_recorder() -> tuple[CollectionRecorder, Any]:
         service="route53",
         now=lambda: _AT,
     )
-    recorder.client = lambda service: route53  # type: ignore[method-assign]
+    recorder.client = lambda service, region=None: route53  # type: ignore[method-assign]
     return recorder, route53
 
 

@@ -123,7 +123,7 @@ def _stubbed_recorder() -> tuple[CollectionRecorder, Any]:
         now=lambda: _AT,
     )
     # The collector asks the recorder for its client; hand it the stubbed one.
-    recorder.client = lambda service: elbv2  # type: ignore[method-assign]
+    recorder.client = lambda service, region=None: elbv2  # type: ignore[method-assign]
     return recorder, elbv2
 
 

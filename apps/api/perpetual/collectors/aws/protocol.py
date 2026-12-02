@@ -115,11 +115,15 @@ class CollectionRecorder:
         self.sections: dict[str, list[dict[str, Any]]] = {}
         self.coverage: list[ScanCoverage] = []
 
-    def client(self, service: str) -> Any:
+    def client(self, service: str, region: str | None = None) -> Any:
         """A boto3 client for this recorder's account and Region.
 
-        Global collectors get a `us-east-1` client, where global services answer.
+        Global collectors get a `us-east-1` client, where most global services
+        answer. `region` overrides that for services pinned elsewhere, e.g. the
+        ARC routing-control and readiness APIs, which only answer in `us-west-2`.
         """
+        if region is not None:
+            return self.account.client(service, region)
         client_region = GLOBAL_REGION if self.region == GLOBAL_SCOPE else self.region
         return self.account.client(service, client_region)
 
