@@ -393,7 +393,7 @@ def _normalize_network_and_edge(
                 account_id=account_id,
                 region=region,
                 collected_at=collected_at,
-                registered_target_ids=tg.get("_registered_target_ids", ()),
+                registered_target_ids=tg.get("_registered_target_ids"),
                 tags=tg.get("_tags"),
                 scan_id=scan_id,
             )

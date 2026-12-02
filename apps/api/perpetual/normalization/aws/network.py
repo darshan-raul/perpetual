@@ -324,11 +324,16 @@ def normalize_target_group(
     account_id: str,
     region: str,
     collected_at: datetime,
-    registered_target_ids: Sequence[str] = (),
+    registered_target_ids: Sequence[str] | None = None,
     tags: Sequence[Mapping[str, Any]] | None = None,
     scan_id: str | None = None,
 ) -> ResourceNode:
-    """Normalize one TargetGroup object from `elbv2:DescribeTargetGroups`."""
+    """Normalize one TargetGroup object from `elbv2:DescribeTargetGroups`.
+
+    `registered_target_ids` comes from a separate `DescribeTargetHealth` call.
+    None means that call was not made or failed, so the targets are unknown
+    (spec §30); an empty sequence means the group really has no targets.
+    """
     ts = ensure_aware_utc(collected_at)
     name = str(raw["TargetGroupName"])
     arn = str(raw["TargetGroupArn"])
@@ -347,7 +352,8 @@ def normalize_target_group(
         health_check_protocol=raw.get("HealthCheckProtocol"),
         health_check_path=raw.get("HealthCheckPath"),
         load_balancer_arns=[str(lb) for lb in raw.get("LoadBalancerArns", [])],
-        registered_target_ids=list(registered_target_ids),
+        registered_target_ids=list(registered_target_ids or []),
+        unknown_fields=["registered_target_ids"] if registered_target_ids is None else [],
     )
     return ResourceNode(
         id=aws_id(account_id, region, "elasticloadbalancing", "targetgroup", identifier),

@@ -6,7 +6,7 @@ A task is done when its code, tests, and [readability checklist](docs/code/reada
 
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a decision-log entry). A task with lettered subtasks (e.g. P0-04a) is done when all its subtasks are done.
 
-**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01 (collector protocol, sessions, runner) and P2-02b (VPC/network collector) DONE; next is **P2-02c** (ELB collector).
+**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01, P2-02b (VPC/network) and P2-02c (ELB) DONE; next is **P2-02d** (Route 53 + read-only ARC).
 
 ## Milestones
 
@@ -206,7 +206,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a 
 
 - [x] P2-01 Collector protocol, sessions (incl. global/`us-east-1` pass), partial scans
 - [x] P2-02b VPC, subnets, route tables, NAT, IGW, endpoints, TGW attachments, ENIs, security groups
-- [ ] P2-02c ELB (ALB/NLB, listeners, target groups)
+- [x] P2-02c ELB (ALB/NLB, listeners, target groups)
 - [ ] P2-02d Route 53 (zones, records, health checks, Accelerated Recovery) and read-only ARC discovery (routing controls, Region switch plans + evaluation, legacy readiness checks)
 - [ ] P2-02e ACM (incl. `us-east-1`)
 - [ ] P2-03a ECS
@@ -576,6 +576,15 @@ Newest first. Any change to IMPL_PLAN.md, or any deviation from spec.md, goes he
 ## Session log
 
 Newest first. Each entry: date, what was done, carry-over for the next session.
+
+### 2026-12-03 — P2-02c ELB collector
+
+- Added `perpetual.collectors.aws.elb.LoadBalancerCollector`: paginated `DescribeLoadBalancers`, `DescribeTargetGroups` and per-balancer `DescribeListeners`, plus detail calls `DescribeTags` (batches of 20 ARNs, the API limit) and per-group `DescribeTargetHealth`, attached to raw items as `_tags` / `_registered_target_ids` (the recorded-fixture convention). A failed detail call leaves the key out.
+- Added `CollectionRecorder.call` (one non-paginated detail call with its own coverage; returns None on failure) and `identities` on `list_pages`/`record_coverage`, filling `ScanCoverage.checked_identities` (§76.1).
+- Behaviour fix: `normalize_target_group` now marks `registered_target_ids` as unknown (`unknown_fields`) when no target-health result exists, instead of `[]` ("known to have no targets"), per spec §30. The recorded `ecs-rds-sample` target group, which has no `_registered_target_ids`, is now correctly unknown.
+- Added 3 tests in `apps/api/tests/collectors/test_elb_collector.py` (moto ALB end to end with tags, listener and registered IP target; Stubber tag batching across 21 groups; denied target health → unknown after normalization).
+- Validation: `mise run check` passes (526 tests, 9/9 import contracts kept, strict mypy clean on 160 files, ruff clean).
+- **Carry-over:** Start **P2-02d** (Route 53 zones, records, health checks, Accelerated Recovery; read-only ARC routing controls, Region switch plans + evaluation status, legacy readiness checks) as a GLOBAL collector into `route53_hosted_zones` / `route53_record_sets`; check the existing Route 53 normalizer inputs and which ARC/health-check property models exist before adding sections.
 
 ### 2026-12-02 — P2-02b VPC networking collector
 

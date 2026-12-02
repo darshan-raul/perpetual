@@ -25,7 +25,7 @@ Example collector (the real ones arrive in P2-02 onwards):
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from enum import StrEnum
 from typing import Any, Protocol
@@ -135,6 +135,7 @@ class CollectionRecorder:
         *,
         section: str,
         operation_family: str = "inventory",
+        identities: Sequence[str] = (),
         **parameters: Any,
     ) -> list[dict[str, Any]]:
         """Run a paginated AWS operation, store every item, and record coverage.
@@ -147,6 +148,10 @@ class CollectionRecorder:
         already received, and the coverage record says the inventory is
         incomplete, so nothing can be confirmed absent from it (spec §76.1).
         Returns the items received, which the collector may use for detail calls.
+
+        `identities` names the resources this call is scoped to (for example the
+        load balancer whose listeners are listed); it goes into the coverage
+        record's `checked_identities`.
         """
         started_at = self.now()
         items: list[dict[str, Any]] = []
@@ -165,8 +170,44 @@ class CollectionRecorder:
             started_at=started_at,
             error_code=error_code,
             pagination_complete=error_code is None,
+            identities=identities,
         )
         return items
+
+    def call(
+        self,
+        client: Any,
+        operation: str,
+        *,
+        identities: Sequence[str],
+        operation_family: str = "detail",
+        **parameters: Any,
+    ) -> dict[str, Any] | None:
+        """Run one non-paginated AWS operation and record its coverage.
+
+        Used for detail lookups such as `describe_tags` or
+        `describe_target_health`. Returns the response, or None when the call
+        failed. None means "not known": the collector must then leave the
+        detail out of the raw item, so the normalizer marks it unknown instead
+        of reading it as empty (spec §30, §76.1).
+        """
+        started_at = self.now()
+        response: dict[str, Any] | None = None
+        error_code: str | None = None
+        try:
+            response = dict(getattr(client, operation)(**parameters))
+        except (ClientError, BotoCoreError) as error:
+            error_code = aws_error_code(error)
+
+        self.record_coverage(
+            operation=operation,
+            operation_family=operation_family,
+            started_at=started_at,
+            error_code=error_code,
+            pagination_complete=None,
+            identities=identities,
+        )
+        return response
 
     def record_coverage(
         self,
@@ -176,6 +217,7 @@ class CollectionRecorder:
         started_at: datetime,
         error_code: str | None,
         pagination_complete: bool | None,
+        identities: Sequence[str] = (),
     ) -> ScanCoverage:
         """Add one coverage record for `operation`, classified from its error code."""
         status = coverage_status_for(error_code)
@@ -190,6 +232,7 @@ class CollectionRecorder:
             completed_at=self.now(),
             pagination_complete=pagination_complete,
             error_codes=[error_code] if error_code is not None else [],
+            checked_identities=sorted(set(identities)),
             checked_attributes=[operation],
         )
         self.coverage.append(record)

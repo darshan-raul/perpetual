@@ -2,9 +2,10 @@
 
 `session` opens credentials per account, `protocol` defines a collector and the
 recorder it writes raw items and coverage into, and `runner` runs collectors
-across accounts and Regions. `network` is the first service collector (P2-02b).
+across accounts and Regions. Service collectors: `network` (P2-02b), `elb` (P2-02c).
 """
 
+from perpetual.collectors.aws.elb import LoadBalancerCollector
 from perpetual.collectors.aws.network import NETWORK_OPERATIONS, NetworkCollector
 from perpetual.collectors.aws.protocol import (
     GLOBAL_SCOPE,
@@ -39,6 +40,7 @@ __all__ = [
     "CollectionRecorder",
     "CollectionResult",
     "CollectorScope",
+    "LoadBalancerCollector",
     "NetworkCollector",
     "ResourceCollector",
     "aws_error_code",
