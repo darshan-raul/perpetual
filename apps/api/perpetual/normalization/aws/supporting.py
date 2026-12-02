@@ -474,8 +474,11 @@ def normalize_iam_policy(
 ) -> ResourceNode:
     """Normalize a Policy object from `iam:GetPolicy` + `iam:GetPolicyVersion`."""
     ts = ensure_aware_utc(collected_at)
-    policy_name = str(raw["PolicyName"])
     arn = raw.get("Arn")
+    # An IAM policy ARN always ends with the policy name
+    # (arn:aws:iam::123456789012:policy/path/name), so the name can be
+    # recovered from it when a response leaves `PolicyName` out.
+    policy_name = str(raw.get("PolicyName") or str(arn).rsplit("/", 1)[-1])
     statements = _parse_policy_statements(policy_document) if policy_document else []
 
     typed = IAMPolicyProperties(

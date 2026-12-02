@@ -6,7 +6,7 @@ A task is done when its code, tests, and [readability checklist](docs/code/reada
 
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a decision-log entry). A task with lettered subtasks (e.g. P0-04a) is done when all its subtasks are done.
 
-**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01, P2-02b..e (VPC/network, ELB, Route 53 + read-only ARC, ACM) P2-03a (ECS), P2-03c (ECR) and P2-03e (Secrets Manager + SSM) DONE; next is **P2-03f** (KMS, IAM, Identity Center).
+**Current focus:** **M1 Alpha (CLI-first ECS + RDS)** — **P2** live AWS discovery: P2-01, P2-02b..e (VPC/network, ELB, Route 53 + read-only ARC, ACM) P2-03a (ECS), P2-03c (ECR) and P2-03e (Secrets Manager + SSM) DONE; **P2-03f** in progress (KMS + IAM done; Identity Center next).
 
 ## Milestones
 
@@ -212,7 +212,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` dropped (needs a 
 - [x] P2-03a ECS
 - [x] P2-03c ECR (replication, image metadata)
 - [x] P2-03e Secrets Manager and SSM parameters (metadata, primary + DR)
-- [ ] P2-03f KMS, IAM, IAM Identity Center Regions
+- [~] P2-03f KMS, IAM, IAM Identity Center Regions
 - [ ] P2-03g CloudWatch Logs
 - [ ] P2-04a RDS/Aurora (instances, clusters, replicas, snapshots)
 - [ ] P2-04b S3 and AWS Backup
@@ -578,6 +578,15 @@ Newest first. Any change to IMPL_PLAN.md, or any deviation from spec.md, goes he
 ## Session log
 
 Newest first. Each entry: date, what was done, carry-over for the next session.
+
+### 2026-12-03 — P2-03f part 1: KMS and IAM collectors
+
+- Added `perpetual.collectors.aws.kms.KmsCollector` (REGIONAL): `ListKeys` → `DescribeKey` per key (incl. multi-Region configuration), one region-wide `ListAliases` → `_aliases` (only from a complete listing), `ListResourceTags` for customer-managed keys → `_tags` (only when complete).
+- Added `perpetual.collectors.aws.iam.IamCollector` (GLOBAL): two paginated `GetAccountAuthorizationDetails` calls (filters `Role` and `LocalManagedPolicy`) replace 4–5 calls per role; roles get `_attached_policy_arns`, `_inline_policy_documents`, `_instance_profile_arns`; policies get `_policy_document` from their default version. AWS-managed policy documents are not collected (1000+); the IAM resolver (P2-06) decides which attached ones it needs.
+- `normalize_iam_policy` derives the policy name from the ARN when `PolicyName` is missing (moto omits it; lossless for any IAM policy ARN).
+- Added 3 tests in `apps/api/tests/collectors/test_kms_iam_collectors.py` (moto aliased/tagged key + multi-Region primary/replica across primary and DR; IAM role with trust, attached, inline and instance-profile policies, asserting exactly two IAM API calls; default-version helper).
+- Validation: `mise run check` passes (554 tests, 9/9 import contracts kept, strict mypy clean, ruff clean).
+- **Carry-over:** finish **P2-03f** with IAM Identity Center instance home/replica Regions (`IdentityCenterInstanceProperties`; no normalizer yet). Check how `sso-admin` exposes the home Region and multi-Region replicas before choosing calls. P2-06 must fetch documents for AWS-managed policies attached to in-scope roles.
 
 ### 2026-12-03 — P2-03e Secrets Manager and SSM collectors
 
